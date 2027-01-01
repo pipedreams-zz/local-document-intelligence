@@ -1,11 +1,23 @@
 # PaddleOCR im lokalen OCR-Labor
 
-PaddleOCR-VL 1.5 ist eine zusätzliche **Labor-Auswahl**. Der produktive
-OCR-Adapter, bestehende Dokumente und manuelle Reviewwerte bleiben unverändert.
+PaddleOCR-VL 1.8 ist der Standard für Paddle auf CPU und MLX. Die gewählte
+OCR-Pipeline bleibt erhalten. Explizite Werte für `paddle_model_version`
+haben Vorrang. Die Versionen `"1.5"` und `"1.6"` nutzen weiterhin PP-DocLayoutV3.
 
-Unter „Erkennung“ stehen „PaddleOCR-VL · Layout + OCR“ sowie
-„Ganzseiten-OCR / PaddleOCR vergleichen“ zur Verfügung. Vergleiche laufen
-nacheinander. Die Granite-Einstellungen gelten ausschließlich für Granite.
+## Bestehende Installation aktualisieren
+
+Vor dem Update die Konfiguration und die Paperless-Datenbank samt Volumes sichern.
+Bei einer Installation mit älteren Gewichten zuerst die bisherige Version explizit
+in der privaten Konfiguration festhalten. LDI und gegebenenfalls den Mac-Dienst
+gemeinsam aktualisieren. Danach im Mac-Dienst **Modelle.command** ausführen oder
+den unten gezeigten Setup-Befehl verwenden. Erst nach der Installation
+`paddle_model_version: "1.8"` setzen und die Dienste neu starten.
+Die Laufzeit lädt fehlende Modelle nicht nach.
+
+Für den Vergleich im selben Modellverzeichnis zusätzlich den Setup-Befehl mit
+`--version 1.5` ausführen, falls diese Gewichte fehlen. Im OCR-Labor stehen
+„PaddleOCR-VL 1.5 · CPU“ und „PaddleOCR-VL 1.8 / 1.5 vergleichen · CPU“ zur Verfügung.
+Der Vergleich läuft nacheinander und ändert den Standard nicht.
 
 Jedes erfolgreiche Laborergebnis bietet „Rohtext“ und „Vorschau · HTML / Markdown“.
 Die Vorschau ist standardmäßig aktiv und verarbeitet auch gemischte Ausgaben:
@@ -76,9 +88,9 @@ Die Laufzeit lädt keine Gewichte herunter. Nur nach ausdrücklicher Freigabe:
   --destination /privater/pfad/models/paddleocr-vl --allow-download
 ```
 
-Das Setup lädt die offiziellen Modelle `PaddlePaddle/PaddleOCR-VL-1.5` und
-`PaddlePaddle/PP-DocLayoutV3` mit festgelegten Revisionen. Es schreibt ein
-SHA-256-Manifest und lehnt nichtleere Zielverzeichnisse ab. Es lädt keinen
+Das Setup lädt die offiziellen Modelle `PaddlePaddle/PaddleOCR-VL-1.8` und
+`PaddlePaddle/PP-DocLayoutV4` mit festgelegten Revisionen. Es schreibt ein
+SHA-256-Manifest und ergänzt bestehende Verzeichnisse mit Manifest, ohne vorhandene Modelle zu überschreiben. Es lädt keinen
 ausführbaren Python-Modellcode. Gewichte gehören nicht ins Git-Repository.
 
 Standardpfad: `<data_root>/models/paddleocr-vl`. Optional lässt sich der Pfad
@@ -128,7 +140,7 @@ Die ausdrücklich freigegebene Testumgebung liegt unter `.venv/mlx-lab`.
 Ihre Paketversionen stehen in `scripts/mlx-lab-requirements.txt`; die normale
 LDI-Umgebung und `uv.lock` wurden für diesen Test nicht verändert.
 MLX-VLM 0.3.11 benötigt Transformers 5 und wird deshalb isoliert betrieben.
-Die vorhandenen offiziellen PaddleOCR-VL-1.5-Gewichte lassen sich direkt laden;
+Die vorhandenen offiziellen PaddleOCR-VL-1.8-Gewichte lassen sich direkt laden;
 kein zusätzlicher Modell-Download und keine Konvertierung waren nötig.
 
 Manueller Start aus dem Repository (nur lokale Testverbindung):

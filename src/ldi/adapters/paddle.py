@@ -51,14 +51,18 @@ def model_path(cfg):
     )
 
 
+def layout_name(version):
+    return "PP-DocLayoutV4" if version == "1.8" else "PP-DocLayoutV3"
+
+
 def availability(cfg):
     root = model_path(cfg)
     name = "PaddleOCR-VL-" + cfg.paddle_model_version
     files = [
         "ldi-model-manifest.json",
-        "PP-DocLayoutV3/inference.json",
-        "PP-DocLayoutV3/inference.pdiparams",
-        "PP-DocLayoutV3/inference.yml",
+        f"{layout_name(cfg.paddle_model_version)}/inference.json",
+        f"{layout_name(cfg.paddle_model_version)}/inference.pdiparams",
+        f"{layout_name(cfg.paddle_model_version)}/inference.yml",
         f"{name}/config.json",
         f"{name}/inference.yml",
         f"{name}/model.safetensors",
@@ -170,14 +174,14 @@ def page_sources(data, document_id, sha256, generation, page):
 
 
 def convert(
-    path, model, document_id, sha256, generation, server_url=None, image_ocr=True, version="1.5"
+    path, model, document_id, sha256, generation, server_url=None, image_ocr=True, version="1.8"
 ):
     import numpy as np
     import paddle
     import pypdfium2 as pdfium
     from paddleocr import PaddleOCRVL
 
-    if version not in {"1.5", "1.6"}:
+    if version not in {"1.5", "1.6", "1.8"}:
         raise ValueError("unsupported_paddle_version")
     root = Path(model)
     name = "PaddleOCR-VL-" + version
@@ -194,7 +198,7 @@ def convert(
         **backend,
         pipeline_version="v" + version,
         device="cpu",
-        layout_detection_model_dir=str(root / "PP-DocLayoutV3"),
+        layout_detection_model_dir=str(root / layout_name(version)),
         use_doc_orientation_classify=False,
         use_doc_unwarping=False,
         use_layout_detection=True,

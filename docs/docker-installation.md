@@ -18,7 +18,7 @@ Der unten dokumentierte alternative Entwicklerweg nutzt Python 3.12 und uv. Für
 8 GB RAM und großzügig freien Plattenplatz für Images und Dokumente vorsehen;
 die benötigte Kapazität hängt vom Dokumentbestand ab. Keine GPU erforderlich.
 
-OCR: Docling 2.150.1 mit Tesseract CLI (Deutsch/Englisch) und Tabellenmodell.
+OCR: Docling 2.159.2 mit Tesseract CLI (Deutsch/Englisch) und Tabellenmodell.
 Apple Vision funktioniert nur auf macOS, auch wenn der LLM auf einem Mac läuft.
 Die OCR-Qualität muss an repräsentativen Testdokumenten neu beurteilt werden. Bestehende
 Mac-Konfigurationen behalten standardmäßig Apple Vision.

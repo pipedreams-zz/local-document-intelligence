@@ -31,7 +31,7 @@ class OCRRequest(BaseModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     generation: int = Field(ge=1)
     mode: str = Field(default="docling", pattern="^(docling|direct|paddle-mlx|granite|paddle)$")
-    paddle_model_version: Literal["1.5", "1.6"] = "1.5"
+    paddle_model_version: Literal["1.5", "1.6", "1.8"] = "1.8"
     paddle_image_ocr: bool = True
     granite_dpi: int = Field(default=144, ge=96, le=216)
     granite_repetition_penalty: float = Field(default=1.05, ge=1, le=1.2)
@@ -269,7 +269,7 @@ def create_apple_app(cfg, adapter_factory=None):
         return response
 
     @app.get("/lab-capabilities")
-    def lab_status(version: Literal["1.5", "1.6"]):
+    def lab_status(version: Literal["1.5", "1.6", "1.8"]):
         from ldi import __version__
         from ldi.component_versions import mac_packages
 

@@ -40,7 +40,7 @@ def pair(path, code):
         verify=ssl.create_default_context(cadata=ca), trust_env=False, timeout=10
     ) as client:
         client.get(
-            url + "/lab-capabilities?version=1.5", headers={"Authorization": "Bearer " + token}
+            url + "/lab-capabilities?version=1.8", headers={"Authorization": "Bearer " + token}
         ).raise_for_status()
     backup = path.with_name("server.before-mac.yaml")
     if not backup.exists():

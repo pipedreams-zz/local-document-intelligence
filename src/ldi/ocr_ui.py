@@ -90,16 +90,16 @@ def create_ocr_app(
             }
         return apple_availability()
 
-    def lab_status(required):
-        status = {"granite": availability(cfg), "paddle": paddle_availability(cfg)}
+    def lab_status(required, settings=cfg):
+        status = {"granite": availability(settings), "paddle": paddle_availability(settings)}
         missing = [key for key in required if not status[key]["ready"]]
-        if cfg.apple_ocr_url and missing:
-            remote = lab_capabilities(cfg)
+        if settings.apple_ocr_url and missing:
+            remote = lab_capabilities(settings)
             for key in missing:
                 name = (
                     "Granite-Docling"
                     if key == "granite"
-                    else f"PaddleOCR-VL {cfg.paddle_model_version} (CPU)"
+                    else f"PaddleOCR-VL {settings.paddle_model_version} (CPU)"
                 )
                 ready = remote.get(key) is True
                 status[key] = {
@@ -113,10 +113,24 @@ def create_ocr_app(
                 }
         return status
 
+    def version_status(version):
+        if cfg.paddle_model_version == version:
+            return lab_status(["paddle"])["paddle"]
+        settings = cfg.model_copy(update={"paddle_model_version": version})
+        return lab_status(["paddle"], settings)["paddle"]
+
     @app.get("/capabilities")
     def capabilities():
+        status = lab_status(["granite", "paddle"])
         return {
-            **lab_status(["granite", "paddle"]),
+            **status,
+            "paddle_version": cfg.paddle_model_version,
+            "paddle_versions": {
+                version: status["paddle"]["ready"]
+                if version == cfg.paddle_model_version
+                else version_status(version)["ready"]
+                for version in ("1.5", "1.8")
+            },
             "paddle_mlx": mlx_availability(cfg),
             "apple_direct": direct_status(),
             "lab_timeout": True,
@@ -138,6 +152,7 @@ def create_ocr_app(
         results: list[dict[str, Any]] = []
         extracted = {}
         variants = {
+            "compare-versions": ["paddle-1.8", "paddle-1.5"],
             "compare": ["standard", "full"],
             "compare-granite": ["full", "granite"],
             "compare-paddle": ["full", "paddle"],
@@ -147,10 +162,15 @@ def create_ocr_app(
             "hybrid": ["apple-direct", "paddle"],
         }.get(mode, [mode])
         for variant in variants:
+            version = cfg.paddle_model_version
+            if variant in {"paddle-1.5", "paddle-1.8"}:
+                version = variant.removeprefix("paddle-")
+                variant = "paddle"
             force = variant == "full"
             settings = cfg.model_copy(
                 update={
                     "full_page_ocr": force,
+                    "paddle_model_version": version,
                     "process_timeout": timeout_minutes * 60,
                     "granite_repetition_penalty": repetition_penalty,
                     "granite_dpi": dpi,
@@ -171,7 +191,7 @@ def create_ocr_app(
                 try:
                     if cfg.apple_ocr_url and (
                         (variant == "granite" and not availability(cfg)["ready"])
-                        or (variant == "paddle" and not paddle_availability(cfg)["ready"])
+                        or (variant == "paddle" and not paddle_availability(settings)["ready"])
                     ):
                         extraction = remote_extract(settings, path, doc, mode=variant)
                     else:
@@ -202,7 +222,7 @@ def create_ocr_app(
                 results.append(
                     {
                         "mode": (
-                            "PaddleOCR-VL"
+                            f"PaddleOCR-VL {version}"
                             if variant in {"paddle", "paddle-mlx"}
                             else "Apple Vision direkt"
                         )
@@ -234,8 +254,8 @@ def create_ocr_app(
                         "standard": "Docling · Standardextraktion",
                         "apple-direct": "Apple Vision direkt · ohne Docling",
                         "granite": "Granite-Docling-258M · experimentell",
-                        "paddle": f"PaddleOCR-VL {cfg.paddle_model_version} · Layout + OCR · experimentell",
-                        "paddle-mlx": f"PaddleOCR-VL {cfg.paddle_model_version} · MLX / Mac-GPU · experimentell",
+                        "paddle": f"PaddleOCR-VL {version} · Layout + OCR · experimentell",
+                        "paddle-mlx": f"PaddleOCR-VL {version} · MLX / Mac-GPU · experimentell",
                     }[variant],
                     "complete": True,
                     "warning": (
@@ -305,6 +325,8 @@ def create_ocr_app(
             "compare-granite",
             "paddle",
             "compare-paddle",
+            "compare-versions",
+            "paddle-1.5",
             "paddle-mlx",
             "compare-mlx",
             "direct-mlx",
@@ -318,6 +340,11 @@ def create_ocr_app(
             and not mlx_availability(cfg)["ready"]
         ):
             raise HTTPException(409, mlx_availability(cfg)["message"])
+        if mode in {"paddle-1.5", "compare-versions"}:
+            for version in ("1.8", "1.5") if mode == "compare-versions" else ("1.5",):
+                info = await run_in_threadpool(version_status, version)
+                if not info["ready"]:
+                    raise HTTPException(409, info["message"])
         required = []
         if mode in {"granite", "compare-granite"}:
             required.append("granite")

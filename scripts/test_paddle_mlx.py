@@ -12,17 +12,20 @@ def main():
     import pypdfium2 as pdfium
     from paddleocr import PaddleOCRVL
 
+    from ldi.adapters.paddle import layout_name, model_path
     from ldi.config import load_settings
 
-    root = load_settings().data_root / "models/paddleocr-vl"
+    cfg = load_settings()
+    root = model_path(cfg)
+    version = cfg.paddle_model_version
     t = time.monotonic()
     p = PaddleOCRVL(
-        pipeline_version="v1.5",
+        pipeline_version="v" + version,
         device="cpu",
-        layout_detection_model_dir=str(root / "PP-DocLayoutV3"),
+        layout_detection_model_dir=str(root / layout_name(version)),
         vl_rec_backend="mlx-vlm-server",
         vl_rec_server_url="http://127.0.0.1:18111",
-        vl_rec_api_model_name=str(root / "PaddleOCR-VL-1.5"),
+        vl_rec_api_model_name=str(root / ("PaddleOCR-VL-" + version)),
         use_doc_orientation_classify=False,
         use_doc_unwarping=False,
         use_layout_detection=True,
