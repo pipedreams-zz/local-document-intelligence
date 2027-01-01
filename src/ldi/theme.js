@@ -1,4 +1,55 @@
-(()=>{const key='ldi-theme';let mode=localStorage.getItem(key)||'dark';const apply=()=>{document.documentElement.dataset.theme=mode;const b=document.getElementById('theme-toggle');if(b){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(mode==='dark'?'<circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>':'<path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/>')+'</svg>';const label=mode==='dark'?'Helles Design aktivieren':'Dunkles Design aktivieren';b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(mode==='dark'))}};apply();document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('button');b.id='theme-toggle';b.type='button';b.onclick=()=>{mode=mode==='dark'?'light':'dark';localStorage.setItem(key,mode);apply()};const header=document.querySelector('header');const title=header?.querySelector(':scope > div');if(title){title.classList.add('app-title-row');(title.querySelector('.title-actions')||title).append(b)}else{(header||document.body).append(b)}apply()})})();
+// Die drei Oberflächen teilen den Host, aber nicht den lokalen Browserspeicher.
+(()=>{
+ const key='ldi-theme';
+ const valid=value=>value==='light'||value==='dark';
+ function shared(){
+  try{
+   const value=document.cookie.split(';').map(part=>part.trim()).find(part=>part.startsWith(key+'='))?.slice(key.length+1);
+   return valid(value)?value:null;
+  }catch{return null}
+ }
+ function local(){
+  try{const value=localStorage.getItem(key);return valid(value)?value:null}catch{return null}
+ }
+ function save(){
+  try{document.cookie=key+'='+mode+'; Path=/; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'')}catch{}
+  try{localStorage.setItem(key,mode)}catch{}
+ }
+ let mode=shared()||local()||'dark';
+ function apply(){
+  document.documentElement.dataset.theme=mode;
+  const b=document.getElementById('theme-toggle');
+  if(!b)return;
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(mode==='dark'?'<circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>':'<path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/>')+'</svg>';const label=mode==='dark'?'Helles Design aktivieren':'Dunkles Design aktivieren';b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(mode==='dark'))
+ }
+ function sync(){
+  const value=shared();
+  if(value && value!==mode){mode=value;apply()}
+ }
+ apply();
+ document.addEventListener('DOMContentLoaded',()=>{
+  // Erst die bisherige Auswahl der Prüfoberfläche übernehmen, auch wenn Admin zuerst geöffnet wurde.
+  if(!shared() && (document.getElementById('document-sidebar')||['ask','taxonomy'].includes(document.body.dataset.page)))save();
+  const b=document.createElement('button');
+  b.id='theme-toggle';
+  b.type='button';
+  b.onclick=()=>{
+   sync();
+   mode=mode==='dark'?'light':'dark';
+   save();
+   apply();
+  };
+  (document.querySelector('.app-header .title-actions')||document.querySelector('header')||document.body).append(b);
+  sync();
+  apply();
+ });
+ window.addEventListener('pageshow',sync);
+ window.addEventListener('focus',sync);
+ document.addEventListener('visibilitychange',sync);
+ // Auch nebeneinander sichtbare Fenster ohne Cookie-Store-API aktualisieren.
+ if(window.cookieStore)window.cookieStore.addEventListener('change',sync);
+ else window.setInterval(()=>{if(!document.hidden)sync()},1500);
+})();
 
 // Ein gemeinsames, tastaturbedienbares Menü für schmale Ansichten.
 document.addEventListener('DOMContentLoaded',()=>{
