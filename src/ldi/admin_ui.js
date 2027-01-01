@@ -89,7 +89,7 @@ function renderUpdates(state){
  notes.replaceChildren();
  for(const entry of state.rows){
   const row=node('tr');
-  row.append(node('td',entry.name),node('td',entry.installed||'Unbekannt'));
+  row.append(node('td',entry.runtime),node('td',entry.name.replace(/^Mac · /,'')),node('td',entry.installed||'Unbekannt'));
   for(const key of ['stable','preview']){
    const cell=node('td'),item=entry.channels[key];
    if(item)cell.append(releaseLink(item));else cell.textContent='—';

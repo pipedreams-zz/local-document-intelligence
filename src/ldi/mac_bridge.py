@@ -85,7 +85,11 @@ def create_app(cfg: BridgeConfig, transport=None):
         url = cfg.upstream.rstrip("/") + "/" + path
         try:
             async with app.state.client.stream(
-                request.method, url, params=request.query_params, headers=headers, content=bytes(body)
+                request.method,
+                url,
+                params=request.query_params,
+                headers=headers,
+                content=bytes(body),
             ) as reply:
                 result = bytearray()
                 async for chunk in reply.aiter_bytes():
@@ -94,6 +98,13 @@ def create_app(cfg: BridgeConfig, transport=None):
                         raise HTTPException(
                             502, "Antwort zu groß; Ausgang gegebenenfalls abgleichen"
                         )
+                extra = {}
+                if cfg.kind == "paperless" and path == "api/profile/" and reply.is_success:
+                    from ldi.component_versions import parse
+
+                    value = reply.headers.get("X-Version")
+                    if parse(value):
+                        extra["X-Version"] = value
                 return Response(
                     bytes(result),
                     status_code=reply.status_code,
@@ -102,6 +113,7 @@ def create_app(cfg: BridgeConfig, transport=None):
                             "content-type", "application/octet-stream"
                         ),
                         "Cache-Control": "no-store",
+                        **extra,
                     },
                 )
         except httpx.HTTPError:

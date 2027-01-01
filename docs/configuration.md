@@ -80,12 +80,22 @@ Das Abschalten verhindert weitere Prüfungen und lässt den letzten Stand sichtb
 | Komponente | Herkunft der installierten Version |
 |---|---|
 | LDI | Version des laufenden Python-Pakets |
-| Docling und PaddleOCR | Paketmetadaten der LDI-Laufzeit, sofern installiert |
-| Paperless-ngx | Bei aktivierter Integration der Antwortheader `X-Version` von `/api/` |
+| Docling und PaddleOCR | Paketmetadaten der LDI-Laufzeit und separat des Mac-Dienstes |
+| Paperless-ngx | Bei aktivierter Integration der Antwortheader `X-Version` von `/api/profile/` ohne Auswertung des Profilinhalts |
 | LDI Mac OCR | Bei konfiguriertem Dienst das Feld `ldi_version` aus `/lab-capabilities` |
 
 Der Vergleich für den Mac-Dienst betrifft die LDI-Softwareversion. Installer-Build,
-Modellgewichte und Pakete anderer Python-Umgebungen werden nicht verglichen.
+Docling Core, PaddlePaddle, OCRmac sowie MLX, MLX-LM, MLX Metal und MLX-VLM
+der separaten MLX-Umgebung erscheinen bei Erkennung als reine Versionsangaben.
+Das gilt auch für das Tesseract-Programm der LDI-Laufzeit. Für diese Einträge
+erfolgt kein Release-Vergleich. Modellgewichte und Infrastruktur wie Redis
+gehören nicht zum Softwareinventar der OCR-Dienste.
+
+Bei einem Update auch den Mac-OCR-Dienst und gegebenenfalls die lokale
+Paperless-TLS-Brücke aktualisieren und nach Abschluss laufender Aufträge
+neu starten. Die Brücke gibt bei erfolgreichen Profilanfragen ausschließlich
+den geprüften Versionsheader zusätzlich weiter. Keine zusätzlichen
+Administrationsrechte erforderlich. Danach „Jetzt prüfen“ erneut ausführen.
 Ältere Dienste ohne Versionsangabe erscheinen als unbekannt.
 
 Die Prüfung liest über die [GitHub-Releases-API](https://docs.github.com/en/rest/releases/releases)
