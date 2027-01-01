@@ -128,3 +128,105 @@ def test_optional_services(env, monkeypatch):
         next(item for item in data["rows"] if item["name"] == updates.MAC)["status"]
         == "Installierte Version unbekannt"
     )
+
+
+def test_mac_inventory_and_comparison(env, monkeypatch):
+    cfg, sessions = env
+    cfg.apple_ocr_url = "https://ocr.example.test"
+    monkeypatch.setattr(updates, "packages", lambda: {"Docling": "2.0"})
+    monkeypatch.setattr(updates, "tesseract_version", lambda: "5.1")
+    info = {
+        "ldi_version": "1.0",
+        "components": {
+            "Docling": "1.0",
+            "PaddleOCR": "3.1",
+            "MLX-VLM": "0.2",
+            "unknown": "private",
+        },
+    }
+    monkeypatch.setattr("ldi.apple_ocr.lab_capabilities", lambda cfg: info)
+    monkeypatch.setattr(updates, "fetch", lambda project: {"stable": {"version": "2.0"}})
+    updates.check(cfg, sessions, "enable")
+    updates.check(cfg, sessions, "check")
+    state = updates.check(cfg, sessions)
+    rows = {r["name"]: r for r in state["rows"]}
+    assert state["successful"]
+    assert rows["Docling"]["updates"] == []
+    assert rows["Mac · Docling"]["updates"] == ["stable"]
+    assert rows["Mac · PaddleOCR"]["installed"] == "3.1"
+    assert rows["Mac · MLX-VLM"]["runtime"] == "Mac · MLX"
+    assert rows["Tesseract"]["status"] == "Nur Versionsanzeige"
+    assert "private" not in str(rows)
+    info.clear()
+    rows = updates.check(cfg, sessions, "check")["rows"]
+    assert not any(r["name"].startswith("Mac · ") for r in rows)
+    assert next(r["installed"] for r in rows if r["name"] == updates.MAC) is None
+
+
+def test_mac_capabilities_with_isolated_mlx(env, tmp_path, monkeypatch):
+    from pydantic import SecretStr
+
+    from ldi import component_versions as versions
+    from ldi.apple_ocr import create_apple_app
+
+    cfg, _ = env
+    cfg.apple_ocr_token = SecretStr("x" * 40)
+    python = tmp_path / "mlx-lab/bin/python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    metadata = python.parent.parent / "lib/python3.12/site-packages/mlx_vlm-0.8.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "METADATA").write_text("Name: mlx-vlm\nVersion: 0.8\n")
+    monkeypatch.setattr("ldi.adapters.paddle_mlx.python_path", lambda: python)
+    monkeypatch.setattr(versions, "packages", lambda: {"PaddleOCR": "3.2"})
+    with TestClient(create_apple_app(cfg)) as client:
+        url = "/lab-capabilities?version=1.5"
+        assert client.get(url).status_code == 401
+        result = client.get(url, headers={"Authorization": "Bearer " + "x" * 40})
+        assert result.json()["components"] == {"PaddleOCR": "3.2", "MLX-VLM": "0.8"}
+
+
+@pytest.mark.parametrize(
+    "status,header,expected",
+    [(200, "3.5.1", "3.5.1"), (200, "invalid", None), (302, "3.5.1", None), (403, "3.5.1", None)],
+)
+def test_paperless_through_bridge(env, monkeypatch, status, header, expected):
+    from ldi.adapters.paperless import Paperless
+    from ldi.mac_bridge import BridgeConfig, create_app
+
+    cfg, _ = env
+    cfg.paperless_enabled = True
+    bridge = BridgeConfig(
+        upstream=cfg.paperless_base,
+        token="x" * 40,
+        kind="paperless",
+        upstream_authorization="Token synthetic",
+    )
+    seen = []
+
+    def respond(request):
+        seen.append(request.url.path)
+        assert request.headers["authorization"] == "Token synthetic"
+        return httpx.Response(
+            status, headers={"X-Version": header, "Set-Cookie": "unrelated=value"}, json={}
+        )
+
+    with TestClient(create_app(bridge, httpx.MockTransport(respond))) as client:
+
+        def forward(request):
+            reply = client.get(
+                request.url.path,
+                headers={"Authorization": "Token " + "x" * 40},
+                follow_redirects=False,
+            )
+            assert "set-cookie" not in reply.headers
+            return httpx.Response(reply.status_code, headers=reply.headers)
+
+        def fake(self, cfg):
+            self.client = httpx.Client(
+                base_url="https://bridge.example.test", transport=httpx.MockTransport(forward)
+            )
+
+        monkeypatch.setattr(Paperless, "__init__", fake)
+        assert updates.installed(cfg, True)["Paperless-ngx"] == expected
+    assert seen == ["/api/profile/"]

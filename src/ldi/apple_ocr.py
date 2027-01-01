@@ -271,10 +271,12 @@ def create_apple_app(cfg, adapter_factory=None):
     @app.get("/lab-capabilities")
     def lab_status(version: Literal["1.5", "1.6"]):
         from ldi import __version__
+        from ldi.component_versions import mac_packages
 
         local = cfg.model_copy(update={"paddle_model_version": version})
         return {
             "ldi_version": __version__,
+            "components": mac_packages(),
             "granite": granite.availability(local)["ready"],
             "paddle": paddle.availability(local)["ready"],
         }

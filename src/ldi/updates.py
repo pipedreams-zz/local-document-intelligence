@@ -3,13 +3,13 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from importlib.metadata import PackageNotFoundError, version
 from urllib.parse import quote
 
 import httpx
-from packaging.version import InvalidVersion, Version
+from packaging.version import Version
 
 from ldi import __version__
+from ldi.component_versions import MAC_PACKAGES, MLX, packages, parse, tesseract_version
 from ldi.db import Control
 
 PROJECTS = {
@@ -22,22 +22,30 @@ MAC = "LDI Mac OCR"
 KEY = "update_check"
 
 
-def parse(value):
-    if not isinstance(value, str) or len(value) > 80:
-        return None
-    try:
-        return Version(value)
-    except InvalidVersion:
-        return None
+MAC_PREFIX = "Mac · "
+
+
+def project_for(name):
+    if name == MAC:
+        return "LDI"
+    package = name.removeprefix(MAC_PREFIX)
+    return package if package in PROJECTS else None
+
+
+def runtime(name):
+    if name == "Paperless-ngx":
+        return "Integration"
+    if name == MAC or name.startswith(MAC_PREFIX):
+        return "Mac · MLX" if name.removeprefix(MAC_PREFIX) in MLX.values() else "Mac · OCR"
+    return "LDI"
 
 
 def installed(cfg, probe):
-    result = {"LDI": __version__}
-    for name in ("Docling", "PaddleOCR"):
-        try:
-            result[name] = version(name.lower())
-        except PackageNotFoundError:
-            pass
+    result = {"LDI": __version__, **packages()}
+    if probe:
+        detected = tesseract_version()
+        if detected:
+            result["Tesseract"] = detected
     if cfg.apple_ocr_url:
         result[MAC] = None
         if probe:
@@ -47,6 +55,11 @@ def installed(cfg, probe):
                 info = lab_capabilities(cfg)
                 if isinstance(info, dict):
                     result[MAC] = info.get("ldi_version")
+                    components = info.get("components")
+                    if isinstance(components, dict):
+                        for name in MAC_PACKAGES:
+                            if name in components:
+                                result[MAC_PREFIX + name] = components[name]
             except (OSError, ValueError):
                 pass
     if cfg.paperless_enabled:
@@ -56,9 +69,10 @@ def installed(cfg, probe):
 
             try:
                 with Paperless(cfg).client as client:
-                    response = client.get("/api/", timeout=4)
-                    response.raise_for_status()
-                    result["Paperless-ngx"] = response.headers.get("X-Version")
+                    # Ausschließlich den Versionsheader auswerten, keine Profildaten lesen.
+                    with client.stream("GET", "/api/profile/", timeout=4) as response:
+                        response.raise_for_status()
+                        result["Paperless-ngx"] = response.headers.get("X-Version")
             except (OSError, httpx.HTTPError, ValueError):
                 pass
     return {k: str(parse(v)) if parse(v) else None for k, v in result.items()}
@@ -132,15 +146,21 @@ def fetch(project):
 
 def overview(cfg, state):
     rows = []
-    for name, local in installed(cfg, False).items():
-        project = "LDI" if name == MAC else name
+    inventory = installed(cfg, False)
+    for name, value in state.get("remote", {}).items():
+        if name == "Tesseract" or (cfg.apple_ocr_url and name.startswith(MAC_PREFIX)):
+            inventory[name] = value
+    for name, local in inventory.items():
+        project = project_for(name)
         if name in (MAC, "Paperless-ngx"):
             local = state.get("remote", {}).get(name)
         channels = state.get("catalogue", {}).get(project)
         status = "Nicht geprüft"
         updates = []
         if state.get("checked"):
-            if channels is None:
+            if project is None:
+                status = "Nur Versionsanzeige" if local else "Installierte Version unbekannt"
+            elif channels is None:
                 status = "Quelle nicht erreichbar oder ungültig"
             elif not local:
                 status = "Installierte Version unbekannt"
@@ -160,7 +180,12 @@ def overview(cfg, state):
                     status = "Kein neueres Release gefunden"
         rows.append(
             dict(
-                name=name, installed=local, status=status, channels=channels or {}, updates=updates
+                name=name,
+                runtime=runtime(name),
+                installed=local,
+                status=status,
+                channels=channels or {},
+                updates=updates,
             )
         )
     return dict(
@@ -183,10 +208,16 @@ def check(cfg, sessions, action="status"):
         with ThreadPoolExecutor(max_workers=4) as pool:
             catalogue = dict(zip(PROJECTS, pool.map(fetch, PROJECTS), strict=True))
         versions = installed(cfg, True)
-        state["remote"] = {k: v for k, v in versions.items() if k in (MAC, "Paperless-ngx")}
+        state["remote"] = {
+            k: v
+            for k, v in versions.items()
+            if k in (MAC, "Paperless-ngx", "Tesseract") or k.startswith(MAC_PREFIX)
+        }
         state["catalogue"] = catalogue
         state["checked"] = datetime.now(UTC).isoformat()
-        if all(catalogue["LDI" if k == MAC else k] and v for k, v in versions.items()):
+        if all(
+            v and (project_for(k) is None or catalogue[project_for(k)]) for k, v in versions.items()
+        ):
             state["successful"] = state["checked"]
     else:
         state["enabled"] = action == "enable"
