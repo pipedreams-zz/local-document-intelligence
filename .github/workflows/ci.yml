@@ -20,7 +20,7 @@ jobs:
       - run: uv sync --locked
       - run: .venv/bin/ruff check src scripts tests migrations integrations
       - run: .venv/bin/pytest -q -m 'not live'
-      - run: node tests/ui/review-evidence.cjs && node tests/ui/review-processing.cjs && node tests/ui/review-suggestions.cjs
+      - run: node tests/ui/review-evidence.cjs && node tests/ui/review-processing.cjs && node tests/ui/review-suggestions.cjs && node tests/ui/theme.cjs
       - name: Stack validieren
         env:
           LDI_IMAGE: ldi-ci:test
