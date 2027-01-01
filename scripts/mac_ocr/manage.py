@@ -110,7 +110,7 @@ def check():
         urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx)
     )
     req = urllib.request.Request(
-        f"https://{ip}:8094/lab-capabilities?version=1.5",
+        f"https://{ip}:8094/lab-capabilities?version=1.8",
         headers={"Authorization": "Bearer " + json.loads(CFG.read_text())["apple_ocr_token"]},
     )
     with client.open(req, timeout=3) as response:
@@ -257,7 +257,7 @@ def models():
         download("docling", "setup_docling_models.py")
     if (
         input(
-            "Paddle CPU und MLX samt PaddleOCR-VL 1.5 jetzt einmalig installieren und herunterladen? [ja/nein] "
+            "Paddle CPU und MLX samt PaddleOCR-VL 1.8 jetzt einmalig installieren und herunterladen? [ja/nein] "
         )
         .strip()
         .lower()
@@ -279,6 +279,16 @@ def models():
 
 def download(name, script, location=CURRENT):
     target = MODELS / name
+    if name == "paddleocr-vl":
+        run(
+            location / ".venv/bin/python",
+            location / "scripts" / script,
+            "--destination",
+            target,
+            "--allow-download",
+            cwd=location,
+        )
+        return
     if (target / "ldi-model-manifest.json").exists():
         print("Modelle bereits vorhanden.")
         return

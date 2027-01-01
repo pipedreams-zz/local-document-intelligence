@@ -242,7 +242,10 @@ def test_remote_lab_modes(env, pdf, monkeypatch):
     monkeypatch.setattr("ldi.ocr_ui.mlx_availability", lambda cfg: {"ready": True})
     calls = []
 
+    versions = []
+
     def remote(settings, path, doc, mode):
+        versions.append(settings.paddle_model_version)
         calls.append(
             (
                 mode,
@@ -262,9 +265,10 @@ def test_remote_lab_modes(env, pdf, monkeypatch):
         create_ocr_app(cfg, fake, apple_factory=fake, mlx_factory=fake), base_url="http://localhost"
     )
     token = re.search(r"'X-LDI-OCR-Token':'([^']+)'", client.get("/").text).group(1)
-    assert all(
-        v["ready"] for v in client.get("/capabilities").json().values() if isinstance(v, dict)
-    )
+    caps = client.get("/capabilities").json()
+    assert caps.pop("paddle_versions") == {"1.5": True, "1.8": True}
+    assert caps["paddle_version"] == "1.8"
+    assert all(v["ready"] for v in caps.values() if isinstance(v, dict))
     for mode in (
         "granite",
         "compare-granite",
@@ -281,3 +285,16 @@ def test_remote_lab_modes(env, pdf, monkeypatch):
         )
         assert resp.status_code == 200, mode
         assert calls[-1] == ("granite" if "granite" in mode else "paddle", 216, 1.2, 1200)
+
+    for mode, expected in [
+        ("paddle-1.5", ["1.5"]),
+        ("compare-versions", ["1.8", "1.5"]),
+        ("paddle", ["1.8"]),
+    ]:
+        versions.clear()
+        resp = client.post(
+            f"/convert?mode={mode}", content=pdf.read_bytes(), headers={"x-ldi-ocr-token": token}
+        )
+        assert resp.status_code == 200
+        assert versions == expected
+        assert [row["mode"].split()[1] for row in resp.json()["results"]] == expected

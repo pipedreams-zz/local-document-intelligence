@@ -73,7 +73,7 @@ class Settings(BaseModel):
     full_page_ocr: bool = False
     extraction_mode: Literal["docling", "apple_paddle", "apple_direct", "paddle"] = "docling"
     paddle_backend: Literal["cpu", "mlx"] = "cpu"
-    paddle_model_version: Literal["1.5", "1.6"] = "1.5"
+    paddle_model_version: Literal["1.5", "1.6", "1.8"] = "1.8"
     paddle_image_ocr: bool = True
     requests_per_minute: int = Field(default=60, ge=1)
     intake_domain: str = "unclassified"

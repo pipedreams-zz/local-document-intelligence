@@ -1,6 +1,6 @@
 # Kompatibilität und Schnittstellen
 
-Stand des Quellpakets: 21. November 2026. Verbindliche Python-Abhängigkeiten stehen
+Verbindliche Python-Abhängigkeiten stehen
 in `pyproject.toml` und `uv.lock`. Ein Paket-Pin ist keine Live-Abnahme jeder
 Betriebssystem-/Hardwarekombination.
 
@@ -10,10 +10,10 @@ Betriebssystem-/Hardwarekombination.
 | FastAPI / Pydantic | 0.115.12 / 2.11.4 |
 | SQLAlchemy / Alembic | 2.0.40 / 1.15.2 |
 | Typer / Click | 0.27.3 / 8.1.8 |
-| Docling / OcrMac | 2.150.1 / 1.0.0; OcrMac nur macOS |
-| PaddleOCR / PaddlePaddle | optional 3.7.0 / 3.2.2 |
+| Docling / OcrMac | 2.159.2 / 1.0.0; OcrMac nur macOS |
+| PaddleOCR / PaddlePaddle | optional 3.8.0 / 3.2.2 |
 | MLX | getrennte experimentelle macOS-Umgebung, eigene Requirements |
-| Paperless | vorhandene Integration für 3.3.0; öffentliche API |
+| Paperless | 3.6.3 über die öffentliche API |
 | Datenbank | SQLite für portable Einzelinstanz, PostgreSQL optional |
 
 ## Modellserver
