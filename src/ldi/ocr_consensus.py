@@ -175,8 +175,12 @@ def classify_compared(chat, extraction, taxonomy):
     proposal = chat.classify(sources, taxonomy)
     proposal["ocr_comparison"] = extraction.docling.get("ocr_comparison")
     apple_meta = extraction.docling.get("apple", extraction.docling)
+    pages = apple_meta.get("pages")
+    # Docling liefert hier ein Objekt nach Seitennummer ohne Erkennungsstatus, keine Liste.
     proposal["ocr_pages_without_text"] = [
-        page["page"] for page in apple_meta.get("pages", []) if page.get("status") == "no_text"
+        page["page"]
+        for page in (pages if isinstance(pages, list) else [])
+        if page.get("status") == "no_text"
     ]
     proposal["joint_ocr"] = {
         "version": 1,

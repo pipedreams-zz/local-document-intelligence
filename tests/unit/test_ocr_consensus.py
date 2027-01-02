@@ -245,6 +245,21 @@ def test_pages_without_text_reach_review_proposal():
     assert proposal["ocr_pages_without_text"] == [2]
 
 
+def test_docling_page_mapping_does_not_abort_classification():
+    from ldi.ocr_consensus import classify_compared
+
+    doc = SimpleNamespace(id="d", sha256="s", generation=1)
+    extraction = result(doc, "87,80 EUR", "a")
+    # Struktur von DoclingDocument.export_to_dict(): Objekt nach Seitennummer, keine Liste.
+    extraction.docling = {
+        "schema_name": "DoclingDocument",
+        "pages": {"1": {"size": {"width": 595.0, "height": 842.0}, "page_no": 1}},
+    }
+    proposal = classify_compared(FakeChat(), extraction, {})
+    assert proposal["ocr_pages_without_text"] == []
+    assert proposal["joint_ocr"]["engines"] == ["docling"]
+
+
 def test_joint_rejects_artifact_from_other_generation(env, processed, principal):
     import json
 
