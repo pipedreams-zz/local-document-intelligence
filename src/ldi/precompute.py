@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from ldi import semantic
 from ldi.db import Document, Evidence, Job
+from ldi.jobs import NeedsReview
 
 
 def domains(cfg):
@@ -48,7 +49,7 @@ def process(
                 and stage_for(semantic.Embedder(cfg), doc.domain) == stage
             )
 
-    done = True
+    done, too_long = True, 0
     if allowed():
         with sessions() as s:
             sources = list(
@@ -60,7 +61,10 @@ def process(
             )
         search = semantic.SemanticRetriever(cfg)
         done = search.precompute(sources, allowed, progress, once=job is not None)
+        too_long = search.count_too_long(sources) if done else 0
     if queue:
+        if too_long:
+            raise NeedsReview("embedding_passages_too_long")
         if done or not allowed():
             queue.finish(job)
         else:
@@ -70,7 +74,7 @@ def process(
                 current.attempts = 0
                 current.owner = None
                 current.available = queue.clock()
-    return done
+    return done, too_long
 
 
 def backfill(cfg, sessions, output):
@@ -85,7 +89,7 @@ def backfill(cfg, sessions, output):
             )
             .order_by(Document.id)
         ).all()
-    counts = dict(total=len(rows), checked=0, skipped=0, created=0)
+    counts = dict(total=len(rows), checked=0, skipped=0, created=0, too_long=0)
 
     def progress(n):
         counts["created"] += n
@@ -93,9 +97,10 @@ def backfill(cfg, sessions, output):
 
     progress(0)
     for doc_id, generation, domain in rows:
-        if not process(
+        done, too_long = process(
             cfg, sessions, doc_id, generation, stage_for(model, domain), progress=progress
-        ):
-            counts["skipped"] += 1
+        )
+        counts["skipped"] += not done
+        counts["too_long"] += too_long
         counts["checked"] += 1
         progress(0)
