@@ -1,0 +1,48 @@
+name: Containertest
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/containertest.yml'
+      - 'infra/portable/**'
+      - 'migrations/**'
+      - 'scripts/container_*.py'
+      - 'scripts/fetch_docling_models.py'
+      - 'src/ldi/**.py'
+      - 'uv.lock'
+permissions:
+  contents: read
+concurrency:
+  group: containertest-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dokumentlauf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      LDI_TEST_IMAGE: ldi-ci:dokumentlauf
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Platz auf dem temporären Runner schaffen
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
+          df -h /
+      - name: Docling-Modelle in fester Version aus dem Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/docling-models
+          key: docling-models-${{ hashFiles('scripts/fetch_docling_models.py') }}
+      - name: Docling-Modelle prüfen, bei fehlendem Cache laden
+        run: |
+          python3 scripts/fetch_docling_models.py --destination .cache/docling-models --allow-download
+          echo "LDI_DOCLING_MODELS=$PWD/.cache/docling-models" >> "$GITHUB_ENV"
+      - name: Image bauen
+        run: docker build -q -f infra/portable/Dockerfile -t "$LDI_TEST_IMAGE" .
+      - name: Neue Installation und Dokumentlauf prüfen
+        run: python3 scripts/container_smoke.py
+      - name: Update der vorherigen Version und Dokumentlauf prüfen
+        run: |
+          export LDI_UPGRADE_FROM="ghcr.io/${GITHUB_REPOSITORY,,}:$(cat config/previous-release.txt)"
+          python3 scripts/container_smoke.py

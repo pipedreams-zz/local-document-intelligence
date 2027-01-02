@@ -51,11 +51,20 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$IMAGE:$RELEASE_TAG-$ARCH" .
-      - name: Neue Installation und Neustart prüfen
+      - name: Docling-Modelle in fester Version aus dem Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/docling-models
+          key: docling-models-${{ hashFiles('scripts/fetch_docling_models.py') }}
+      - name: Docling-Modelle prüfen, bei fehlendem Cache laden
+        run: |
+          python3 scripts/fetch_docling_models.py --destination .cache/docling-models --allow-download
+          echo "LDI_DOCLING_MODELS=$PWD/.cache/docling-models" >> "$GITHUB_ENV"
+      - name: Neue Installation, Neustart und Dokumentlauf prüfen
         env:
           LDI_TEST_IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}-${{ matrix.arch }}
         run: .venv/bin/python scripts/container_smoke.py
-      - name: Upgrade der vorherigen Version mit bestehendem Volume prüfen
+      - name: Upgrade der vorherigen Version mit bestehendem Volume und Dokumentlauf prüfen
         run: |
           export LDI_UPGRADE_FROM="$IMAGE:$(cat config/previous-release.txt)"
           export LDI_TEST_IMAGE="$IMAGE:$RELEASE_TAG-$ARCH"
