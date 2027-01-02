@@ -2,7 +2,7 @@
 name: ldi-desktop
 services:
   ldi:
-    image: ${LDI_IMAGE:-ghcr.io/pipedreams-zz/local-document-intelligence:v0.1.0-alpha.3}
+    image: ${LDI_IMAGE:-ghcr.io/pipedreams-zz/local-document-intelligence:v0.1.0-alpha.4}
     init: true
     user: '1000:1000'
     restart: unless-stopped

@@ -1,6 +1,6 @@
-# LDI Mac OCR für Apple Silicon · Build 1
+# LDI Mac OCR für Apple Silicon · Build 2
 
-Für macOS mit Apple Silicon und LDI ab v0.1.0-alpha.2. Für den Download der Software ist Internet erforderlich. Git, Homebrew und ein vorhandenes Python werden nicht benötigt.
+Für macOS mit Apple Silicon und LDI ab v0.1.0-alpha.4. Für den Download der Software ist Internet erforderlich. Git, Homebrew und ein vorhandenes Python werden nicht benötigt.
 
 1. Das ZIP aus dem offiziellen GitHub-Release entpacken und den gesamten Ordner „LDI Mac OCR“ nach Programme im Benutzerordner verschieben. Nicht als root starten. Das Paket ist nicht notarisiert. Wenn macOS das Öffnen verhindert, Herkunft und SHA-256 auf GitHub prüfen und nur die jeweilige Datei in Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen erlauben.
 2. Installieren.command öffnen. Die feste private IPv4-Adresse des Macs eingeben. Im Router per DHCP reservieren. TCP 8094 nur für den Docker-Host im vertrauenswürdigen lokalen Netzwerk zulassen. Keine Portweiterleitung ins Internet. Apple Vision funktioniert ohne separate Modellgewichte.

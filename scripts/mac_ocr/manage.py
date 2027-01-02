@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-BUILD = 1
+BUILD = 2
 REPO = "pipedreams-zz/local-document-intelligence"
 SRC = Path(__file__).resolve().parents[2]
 BASE = Path.home() / "Library/Application Support/LDI Mac OCR"
