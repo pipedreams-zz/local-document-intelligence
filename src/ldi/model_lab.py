@@ -78,7 +78,7 @@ class ModelLab:
                     "results": [],
                     "created": time.time(),
                     "taxonomy": taxonomy.fingerprint(),
-                    "prompt": "classification-10-document",
+                    "prompt": "classification-11-consolidated",
                     "feedback": {},
                     "reference": doc.fields if doc.review_status == "approved" else {},
                 }

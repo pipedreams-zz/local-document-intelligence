@@ -20,3 +20,25 @@ assert.deepEqual(sources.map(s=>s.id),['a','b','c']);
 nodes['source-filter'].value='Alpha';ctx.renderSources();
 assert.equal(ctx.evidenceSelection.has('c'),true);
 console.log('Belegsortierung, Feldwechsel, Scrollreset und gefilterte Auswahl geprüft.');
+const proposal={conflicts:['title'],consolidation:{alternatives:{title:[
+ {value:'First',source_ids:['a']},{value:'Second',source_ids:['b']},{value:'Expired',source_ids:['c']}
+]}}};
+Object.assign(ctx,{current:{proposal,proposal_current:true,generation:1},categories:[],valueLabel:(_,v)=>v,
+ baseline:{},renderFields(){},dirty:false});
+sources.forEach(s=>s.generation=s.id==='c'?0:1);
+nodes.checked={checked:true};
+ctx.draft.title='Manual';
+vm.runInContext(code.slice(code.indexOf('function renderAlternatives('),code.indexOf('function renderFields(')),ctx);
+const field=el('div');
+ctx.renderAlternatives(field,'title','text');
+const entries=field.children[0].children;
+assert.deepEqual(entries.filter(x=>x.tag==='strong').map(x=>x.text),['First','Second']);
+assert.equal(ctx.draft.title,'Manual');
+entries.filter(x=>x.text==='Wert und Belege übernehmen')[1].onclick();
+assert.equal(ctx.draft.title,'Second');
+assert.equal(ctx.draft.evidence.title.join(','),'b');
+assert.equal(nodes.checked.checked,false);
+ctx.current.proposal_current=false;
+const stale=el('div');
+ctx.renderAlternatives(stale,'title','text');
+assert.equal(stale.children.length,0);

@@ -122,7 +122,14 @@ ABSENT_VALUE = re.compile(
 )
 
 
-def merge_claims(batches, taxonomy):
+REFERENCE_PLACEHOLDER = re.compile(
+    r"(?:(?:vertrag(?:snummer)?|contract)\s*(?:nr\.?|no\.?|nummer)?\s*[:#-]?\s*)?"
+    r"[\[(]?\s*(?:nicht ausgefüllt|nicht angegeben|nicht vergeben|leer|not filled in|n/a|[-—–])\s*[\])]?",
+    re.I,
+)
+
+
+def merge_claims(batches, taxonomy, candidates=None):
     values: dict[str, Any] = {}
     evidence: dict[str, list[str]] = {}
     issues, conflicts = [], set()
@@ -146,6 +153,8 @@ def merge_claims(batches, taxonomy):
             if ABSENT_VALUE.fullmatch(claim.value.strip().rstrip(".")):
                 continue
             key = {"tag": "tags", "subject": "subjects"}.get(claim.field, claim.field)
+            if key == "contract_reference" and REFERENCE_PLACEHOLDER.fullmatch(claim.value.strip()):
+                continue
             issue = {"field": key, "source_ids": claim.source_ids}
             if key not in fields or not set(claim.source_ids) <= allowed_ids:
                 issues.append({**issue, "code": "unsupported_claim"})
@@ -184,10 +193,17 @@ def merge_claims(batches, taxonomy):
                     issues.append({**issue, "code": "too_many_subjects"})
                     continue
                 values[key] = items
-            elif key in values and values[key] != normalized:
-                conflicts.add(key)
-                continue
             else:
+                if key in {"title", "summary", "recipient_name", "sender_name", "contract_parties"}:
+                    normalized = " ".join(normalized.split())
+                if key in {"recipient_name", "sender_name", "contract_parties"}:
+                    normalized = re.sub(r"\be\.\s*V\.?(?=$|[,; )])", "e. V.", normalized)
+                if candidates is not None:
+                    variants = candidates.setdefault(key, {})
+                    variants.setdefault(normalized, set()).update(claim.source_ids)
+                if key in values and values[key] != normalized:
+                    conflicts.add(key)
+                    continue
                 values[key] = normalized
             evidence[key] = sorted(set(evidence.get(key, []) + claim.source_ids))
     if values.get("type") in {"INVOICE_IN", "INVOICE_OUT"} and not values.get("organisation"):

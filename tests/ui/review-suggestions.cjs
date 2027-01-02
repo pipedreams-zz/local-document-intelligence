@@ -13,3 +13,8 @@ assert(!ctx.suggestedAdditions(proposal,draft,[{id:'a',generation:2}],2).net);
 proposal.validation_issues=[];
 assert.equal(ctx.suggestedAdditions(proposal,draft,[{id:'a',generation:2}],2).net.value,'90');
 console.log('Manuelle Werte, vorhandene Belege, Konflikte, ungültige und alte Quellen geschützt.');
+const discarded={fields:{tax:null,additional_expenses:null},validation_issues:[
+ {field:'tax',code:'unsupported_claim'},{field:'additional_expenses',code:'unsupported_claim'},
+ {field:'amount',code:'unsupported_claim'},{field:'tax',code:'invalid_field_value'}
+]};
+assert.equal(ctx.visibleIssues(discarded).map(x=>x.code).join(','),'unsupported_claim,invalid_field_value');

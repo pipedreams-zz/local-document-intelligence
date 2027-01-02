@@ -11,6 +11,7 @@ import httpx
 from filelock import FileLock
 from pydantic import BaseModel
 
+from ldi.consolidation import consolidate
 from ldi.domain import ClaimDraft
 from ldi.extraction import (
     NUMERIC,
@@ -291,7 +292,8 @@ class Chat:
             extract(NUMERIC, "numeric")
             if profile_for(initial.get("type")) == "contract":
                 extract(PROFILES["contract"], "contract")
-        fields, issues, conflicts = merge_claims(batches, taxonomy)
+        candidates = {}
+        fields, issues, conflicts = merge_claims(batches, taxonomy, candidates)
         profile = profile_for(fields.get("type"))
         if (
             not any(
@@ -303,15 +305,24 @@ class Chat:
         ):
             if not issues and not processing_issues:
                 raise NeedsReview("no_supported_fields")
-        totals = set()
+        totals = {}
         for source in sources:
             for value, currency in re.findall(
                 r"(?i)\b(?:total|gesamtbetrag|rechnungsbetrag)\s*[:=]\s*([+-]?\d+(?:[.,]\d{2})?)\s*(EUR|USD|CHF|GBP)\b",
                 source.text,
             ):
-                totals.add((Decimal(value.replace(",", ".")), currency.upper()))
+                totals.setdefault((Decimal(value.replace(",", ".")), currency.upper()), set()).add(
+                    source.id
+                )
         if len(totals) > 1:
-            conflicts.append("amount")
+            if "amount" not in conflicts:
+                conflicts.append("amount")
+        consolidation = consolidate(self, fields, conflicts, candidates, sources, deadline)
+        if len(totals) > 1:
+            consolidation["totals"] = [
+                {"value": f"{amount} {currency}", "source_ids": sorted(ids)}
+                for (amount, currency), ids in totals.items()
+            ]
         return {
             "fields": fields,
             "coverage": {
@@ -320,8 +331,9 @@ class Chat:
                 "complete": not processing_issues,
             },
             "conflicts": sorted(set(conflicts)),
+            "consolidation": consolidation,
             "validation_issues": review_issues(issues + processing_issues, fields),
             "schema_version": 2,
-            "prompt_version": "classification-10-document",
+            "prompt_version": "classification-11-consolidated",
             "profile": profile,
         }
