@@ -87,3 +87,19 @@ def test_invalid_response_cannot_drop_conflicts(env, monkeypatch):
     result = classify(env, monkeypatch, [dict(title="Angebot"), dict(title="Auftrag")], True)
     assert result["conflicts"] == ["title"]
     assert result["consolidation"]["status"] == "unavailable"
+
+
+def test_synthetic_document_pairs(env, monkeypatch):
+    cases = [
+        ("Rechnung", "amount", "139.00 EUR", "139,00 EUR", []),
+        ("Vertrag", "document_date", "2030-03-04", "04.03.2030", []),
+        ("Bescheid", "due_date", "2030-05-04", "2030-05-05", ["due_date"]),
+        ("Scan", "invoice_number", "AB-102", "AB-1O2", ["invoice_number"]),
+        ("Tabelle", "net", "120.00 EUR", "1120.00 EUR", ["net"]),
+    ]
+    for title, field, first, second, expected in cases:
+        variants = [{"title": title, field: value} for value in (first, second)]
+        result = classify(env, monkeypatch, variants)
+        assert result["conflicts"] == expected, title
+        if not expected:
+            assert set(result["fields"]["evidence"][field]) == {"0", "1"}, title

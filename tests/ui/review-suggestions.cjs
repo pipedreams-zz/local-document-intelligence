@@ -18,3 +18,14 @@ const discarded={fields:{tax:null,additional_expenses:null},validation_issues:[
  {field:'amount',code:'unsupported_claim'},{field:'tax',code:'invalid_field_value'}
 ]};
 assert.equal(ctx.visibleIssues(discarded).map(x=>x.code).join(','),'unsupported_claim,invalid_field_value');
+const examples=[
+ ['Rechnung','amount','139.00','139.00',true],
+ ['Vertrag','document_date','2030-03-04','17',false],
+ ['Bescheid','due_date','2030-05-04','4.5.2030',true],
+ ['Scan','invoice_number','0032','32',false],
+ ['Tabelle','net','120.00','1120.00',false]
+];
+for(const [name,key,value,token,expected] of examples){
+ for(const engine of ['apple_only','paddle_only'])
+  assert.equal(ctx.numericDifference(key,value,{[engine]:[token]}),expected,name);
+}
