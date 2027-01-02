@@ -20,3 +20,9 @@
 
 .review-variants[data-resolved=true]>summary{color:#26815c}
 :root[data-theme=dark] .review-variants[data-resolved=true]>summary{color:#63c899}
+
+.multi-box{height:9rem;min-height:5rem;resize:vertical;overflow:hidden}
+#review-inputs .multi-box select[multiple]{height:100%;width:100%;display:block}
+.date-box{position:relative}
+.date-box>span{position:absolute;inset:1px 2.5rem 1px 1px;display:flex;align-items:center;padding-left:9px;background:var(--surface);pointer-events:none}
+.date-box:focus-within>span{display:none}
