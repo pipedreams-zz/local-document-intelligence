@@ -24,7 +24,7 @@ from ldi.db import (
 )
 from ldi.domain import Proposal, Taxonomy
 from ldi.fingerprint import processing_fingerprint
-from ldi.jobs import NeedsReview
+from ldi.jobs import NeedsReview, job_info
 
 
 class Conflict(Exception):
@@ -358,7 +358,14 @@ class Service:
                 "fields": d.fields,
                 "review_status": d.review_status,
                 "jobs": [
-                    {"id": j.id, "stage": j.stage, "state": j.state, "error": j.error}
+                    {
+                        "id": j.id,
+                        "stage": j.stage,
+                        "state": j.state,
+                        "error": j.error,
+                        "attempts": j.attempts,
+                        "hint": job_info(j),
+                    }
                     for j in s.scalars(
                         select(Job).where(Job.document_id == d.id, Job.generation == d.generation)
                     )

@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ldi.api import create_app
 from ldi.db import Audit, Control, Document, Job, Occurrence
+from ldi.jobs import job_info
 from ldi.review_ui import ReviewGateway
 from ldi.web_routes import asset_js, browser_hosts, page_html
 
@@ -288,6 +289,7 @@ def create_admin_app(cfg, sessions, token, principal, supervisor=None):
                                 "state": j.state,
                                 "error": j.error,
                                 "attempts": j.attempts,
+                                "hint": job_info(j),
                             }
                             for j in jobs
                         ],

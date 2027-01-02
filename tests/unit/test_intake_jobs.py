@@ -143,7 +143,7 @@ def test_retry_exhaustion_and_pause(env, pdf):
     q.fail(job, RuntimeError("sensitive remote error"))
     with sessions.begin() as s:
         stored = s.get(Job, job.id)
-        assert stored.state == "failed" and stored.error == "RuntimeError"
+        assert stored.state == "failed" and stored.error == "internal_error"
         s.merge(Control(key="paused", value={"enabled": True}))
     assert q.claim("other") is None
     assert Intake(cfg, sessions).scan() == []
@@ -227,7 +227,7 @@ def test_successful_retry_clears_previous_error(env, pdf):
     Intake(cfg, sessions).ingest(pdf)
     q = Queue(sessions, clock=lambda: 100.0)
     first = q.claim("first")
-    q.fail(first, RuntimeError("synthetic failure"))
+    q.fail(first, TimeoutError("synthetic failure"))
     with sessions.begin() as s:
         s.get(Job, first.id).available = 0
     retried = q.claim("retry")
@@ -236,3 +236,42 @@ def test_successful_retry_clears_previous_error(env, pdf):
         job = s.get(Job, retried.id)
         assert job.state == "succeeded"
         assert job.error is None
+
+
+@pytest.mark.parametrize("kind", ["bug", "missing", "offline", "inactive", "secret"])
+def test_safe_failure_policy(env, pdf, kind):
+    import httpx
+
+    from ldi.jobs import NeedsReview, job_info
+
+    cfg, sessions = env
+    Intake(cfg, sessions).ingest(pdf)
+    q = Queue(sessions, clock=lambda: 100.0)
+    job = q.claim("test")
+    secret = "synthetic_secret"
+    errors = {
+        "bug": AttributeError(secret),
+        "missing": NeedsReview("docling_models_missing"),
+        "offline": httpx.ConnectError(secret),
+        "inactive": httpx.HTTPStatusError(
+            secret, request=httpx.Request("POST", "https://example.test"), response=httpx.Response(404)
+        ),
+        "secret": NeedsReview(secret),
+    }
+    if kind == "inactive":
+        with sessions.begin() as s:
+            s.get(Job, job.id).stage = "classify"
+    q.fail(job, errors[kind])
+    with sessions() as s:
+        stored = s.get(Job, job.id)
+        assert secret not in stored.error and secret not in job_info(stored)
+        assert stored.attempts == 1
+        if kind in {"offline", "inactive"}:
+            assert stored.state == "retry_wait" and stored.available >= 160
+            assert "Automatischer" in job_info(stored)
+        elif kind == "bug":
+            assert stored.state == "failed"
+        else:
+            assert stored.state == "needs_review"
+            if kind == "missing":
+                assert "Docling" in job_info(stored)
