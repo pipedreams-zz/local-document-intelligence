@@ -402,6 +402,10 @@ class Service:
             ):
                 raise NeedsReview("processing_in_progress")
             if action != "reject":
+                if isinstance(after.get("currency"), str):
+                    code = after["currency"].strip().upper()
+                    aliases = {"€": "EUR", "EURO": "EUR", "EUROS": "EUR", "US$": "USD"}
+                    after = {**after, "currency": aliases.get(code, code) or None}
                 proposal = Proposal.model_validate(after)
                 allowed = {
                     e.id for e in s.scalars(select(Evidence).where(Evidence.document_id == d.id))

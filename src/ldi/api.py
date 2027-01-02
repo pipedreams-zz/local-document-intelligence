@@ -14,6 +14,7 @@ from sqlalchemy import select, text
 
 from ldi.adapters.chat import Chat
 from ldi.db import Audit, Control, Job
+from ldi.domain import Proposal
 from ldi.jobs import NeedsReview
 from ldi.semantic import EmbeddingUnavailable
 from ldi.service import Conflict, Forbidden, Service
@@ -104,6 +105,17 @@ def create_app(cfg, sessions, chat=None):
             if any(e["type"] == "inconsistent_amounts" for e in exc.errors())
             else "invalid_values"
         )
+        if getattr(request.scope.get("route"), "name", None) == "review":
+            error = exc.errors(include_input=False, include_context=False)[0]
+            key = next(iter(error["loc"]), None)
+            if error["type"] == "inconsistent_amounts":
+                key = "amount"
+            elif error["type"] == "missing_currency":
+                code, key = "missing_currency", "currency"
+            elif key in Proposal.model_fields and "date" in error["type"]:
+                code = "invalid_date"
+            if key in Proposal.model_fields:
+                return JSONResponse({"error": code, "field": key}, status_code=422)
         return JSONResponse({"error": code}, status_code=422)
 
     @app.exception_handler(Forbidden)
@@ -116,6 +128,11 @@ def create_app(cfg, sessions, chat=None):
 
     @app.exception_handler(NeedsReview)
     async def review_handler(request, exc):
+        if getattr(request.scope.get("route"), "name", None) == "review":
+            reason, _, key = str(exc).partition(":")
+            codes = {"unsupported_field": "missing_evidence", "taxonomy": "invalid_choice"}
+            if reason in codes and key in Proposal.model_fields:
+                return JSONResponse({"error": codes[reason], "field": key}, status_code=422)
         return JSONResponse({"error": "needs_review"}, status_code=422)
 
     @app.exception_handler(EmbeddingUnavailable)

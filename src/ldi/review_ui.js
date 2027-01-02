@@ -18,7 +18,7 @@ const statusLabels={pending:'Zu prüfen',approved:'Freigegeben',rejected:'Abgele
 const errorMessages={review_session_required:'Die Sitzung ist nicht mehr gültig. Öffne den aktuellen Sitzungslink aus dem Terminal.',revision_or_generation_conflict:'Das Dokument wurde inzwischen neu verarbeitet oder von jemand anderem geändert. Lade es erneut, bevor du speicherst.',inconsistent_amounts:'Die Beträge passen nicht zusammen: Gesamtbetrag muss Netto + Steuer + zusätzliche Auslagen ergeben. Auslagen nur eintragen, wenn sie nicht bereits im Nettobetrag enthalten sind. Deine Eingaben bleiben erhalten.',invalid_values:'Ein Wert ist ungültig. Prüfe Datumsangaben, Währung und die Summe aus Netto- und Steuerbetrag.',invalid_request:'Die Eingabe ist unvollständig oder ungültig.',needs_review:'Die Angaben können noch nicht freigegeben werden. Prüfe fehlende Belege, Widersprüche und den Dokumenttyp.',not_found_or_forbidden:'Dokument nicht gefunden oder nicht für dein Review-Konto freigegeben.',rate_limit:'Zu viele Anfragen. Bitte eine Minute warten.',service_unavailable:'Der Dienst ist momentan nicht verfügbar.'};
 function notice(text,error=false){$('notice').textContent=text;$('notice').classList.toggle('error',error)}
 function locked(){ $('locked').hidden=false;$('workspace').hidden=true; }
-async function api(path,init={}){const r=await fetch('/backend/v1'+path,{...init,headers:{'X-LDI-Review-Session':session,...(init.body?{'Content-Type':'application/json'}:{}),...init.headers}});if(!r.ok){let data={};try{data=await r.json()}catch{}if(r.status===401){location.assign('/login');locked();}const code=data.error||data.detail;throw Error(errorMessages[code]||`Anfrage fehlgeschlagen (${r.status}).`)}return r}
+async function api(path,init={}){const r=await fetch('/backend/v1'+path,{...init,headers:{'X-LDI-Review-Session':session,...(init.body?{'Content-Type':'application/json'}:{}),...init.headers}});if(!r.ok){let data={};try{data=await r.json()}catch{}if(r.status===401){location.assign('/login');locked();}const code=data.error||data.detail;throw Object.assign(Error(errorMessages[code]||`Anfrage fehlgeschlagen (${r.status}).`),{field:data.field,code})}return r}
 function element(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el}
 function emptyValue(value){return value===null||value===undefined||value===''||(Array.isArray(value)&&!value.length)||(value==='unclassified'||value==='UNASSIGNED')}
 function valueLabel(key,value){if(emptyValue(value))return 'Nicht erkannt';const cat={type:'types',correspondent:'correspondents',tags:'tags',subjects:'subjects',classification_domain:'classification_domains',organisation:'organisations',project:'projects',property:'properties'}[key];if(Array.isArray(value))return value.map(v=>options[cat]?.[v]?.label||v).join(', ');return options[cat]?.[value]?.label||String(value)}
@@ -120,7 +120,7 @@ function renderAlternatives(field,key,kind){
  field.append(details);
 }
 
-function renderFields(){const joint=current.proposal.joint_ocr;$('joint-status').textContent=joint?'Gemeinsam ausgewertet: '+joint.engines.join(', ')+(joint.status==='incomplete'?' · teilweise unvollständig':' · Belege automatisch zugeordnet'):'';const root=$('fields');root.replaceChildren();for(const [key,kind] of definitions){const field=element('div',undefined,'field');const head=element('div',undefined,'field-head');const label=element('label',labels[key],'field-label');label.htmlFor='field-'+key;const ev=element('button',undefined,'evidence-button');ev.id='evidence-'+key;ev.type='button';ev.onclick=()=>openEvidence(key);head.append(label,ev);field.append(head);renderAlternatives(field,key,kind);let input;if(categories.includes(kind)){input=document.createElement('select');if(multi(kind))input.multiple=true;else{const option=element('option',kind==='types'?'Nicht zugeordnet':'Nicht erkannt');option.value=kind==='types'?'unclassified':kind==='classification_domains'?'UNASSIGNED':'';input.append(option)}for(const [id,item] of Object.entries(options[kind]||{})){if(id==='unclassified'||id==='UNASSIGNED')continue;const retained=multi(kind)?(draft[key]||[]).includes(id):draft[key]===id;if(item.archived&&!retained)continue;const option=element('option',(item.label||id)+(item.archived?' · archiviert':''));option.value=id;option.selected=multi(kind)?(draft[key]||[]).includes(id):draft[key]===id;input.append(option)}if(!Object.keys(options[kind]||{}).length){input.disabled=true;field.append(element('p','Noch keine Auswahlmöglichkeiten eingerichtet.','field-note'))}}else{input=document.createElement(kind==='textarea'?'textarea':'input');if(kind==='textarea')input.rows=3;else input.type=kind==='date'?'date':'text';if(kind==='decimal')input.inputMode='decimal';input.placeholder='Nicht erkannt';input.value=draft[key]??''}input.id='field-'+key;if(categories.includes(kind)&&!multi(kind))input.value=draft[key]||(kind==='types'?'unclassified':kind==='classification_domains'?'UNASSIGNED':'');input.oninput=()=>{const value=multi(kind)?Array.from(input.selectedOptions).map(o=>o.value):input.value.trim();draft[key]=value===''?null:(kind==='decimal'?value.replace(',','.'):value);if(emptyValue(draft[key]))delete draft.evidence[key];dirty=JSON.stringify(draft)!==JSON.stringify(baseline);updateEvidence(key);updateActions()};if(multi(kind)){
+function renderFields(){const joint=current.proposal.joint_ocr;$('joint-status').textContent=joint?'Gemeinsam ausgewertet: '+joint.engines.join(', ')+(joint.status==='incomplete'?' · teilweise unvollständig':' · Belege automatisch zugeordnet'):'';const root=$('fields');root.replaceChildren();for(const [key,kind] of definitions){const field=element('div',undefined,'field');const head=element('div',undefined,'field-head');const label=element('label',labels[key],'field-label');label.htmlFor='field-'+key;const ev=element('button',undefined,'evidence-button');ev.id='evidence-'+key;ev.type='button';ev.onclick=()=>openEvidence(key);head.append(label,ev);field.append(head);renderAlternatives(field,key,kind);let input;if(categories.includes(kind)){input=document.createElement('select');if(multi(kind))input.multiple=true;else{const option=element('option',kind==='types'?'Nicht zugeordnet':'Nicht erkannt');option.value=kind==='types'?'unclassified':kind==='classification_domains'?'UNASSIGNED':'';input.append(option)}for(const [id,item] of Object.entries(options[kind]||{})){if(id==='unclassified'||id==='UNASSIGNED')continue;const retained=multi(kind)?(draft[key]||[]).includes(id):draft[key]===id;if(item.archived&&!retained)continue;const option=element('option',(item.label||id)+(item.archived?' · archiviert':''));option.value=id;option.selected=multi(kind)?(draft[key]||[]).includes(id):draft[key]===id;input.append(option)}if(!Object.keys(options[kind]||{}).length){input.disabled=true;field.append(element('p','Noch keine Auswahlmöglichkeiten eingerichtet.','field-note'))}}else{input=document.createElement(kind==='textarea'?'textarea':'input');if(kind==='textarea')input.rows=3;else input.type=kind==='date'?'date':'text';if(kind==='decimal')input.inputMode='decimal';input.placeholder='Nicht erkannt';input.value=draft[key]??''}input.id='field-'+key;if(categories.includes(kind)&&!multi(kind))input.value=draft[key]||(kind==='types'?'unclassified':kind==='classification_domains'?'UNASSIGNED':'');input.oninput=()=>{clearProblem(input);const value=multi(kind)?Array.from(input.selectedOptions).map(o=>o.value):input.value.trim();draft[key]=value===''?null:(kind==='decimal'?value.replace(',','.'):value);if(key==='currency'&&draft[key])draft[key]=currencyCode(draft[key]);if(emptyValue(draft[key]))delete draft.evidence[key];dirty=JSON.stringify(draft)!==JSON.stringify(baseline);updateEvidence(key);updateActions()};if(multi(kind)){
  const box=element('div','','multi-box');
  box.append(input);field.append(box);
 }else if(kind==='date'){
@@ -159,7 +159,78 @@ function renderSources(){const root=$('source-list');root.replaceChildren();cons
 function applyEvidence(){draft.evidence[evidenceField]=Array.from(evidenceSelection);if(!evidenceSelection.size)delete draft.evidence[evidenceField];dirty=JSON.stringify(draft)!==JSON.stringify(baseline);updateEvidence(evidenceField);updateActions()}
 $('source-filter').oninput=()=>{renderSources();$('source-list').scrollTop=0};$('close-evidence').onclick=()=>$('evidence').close();$('save-evidence').onclick=()=>{applyEvidence();$('evidence').close()};$('checked').onchange=updateActions;
 $('reset').onclick=()=>{if(!canLeave())return;draft=structuredClone(baseline);restoreResolutions();$('reason').value=savedReason;dirty=false;$('checked').checked=false;renderFields()};
-async function submit(action){if(!current||busy)return;if(action!=='reject'){const missing=definitions.filter(([k])=>!emptyValue(draft[k])&&!(draft.evidence[k]||[]).length).map(([k])=>labels[k]);if(missing.length){notice('Bitte Belege auswählen für: '+missing.join(', '),true);return}}const id=current.id;busy=true;updateActions();try{const body={revision:current.revision,generation:current.generation,action,reason:$('reason').value.trim()||(action==='reject'?'Im Browser abgelehnt':'Angaben und Belege am Original geprüft')};if(action==='correct')body.fields=draft;await api('/reviews/'+id,{method:'POST',body:JSON.stringify(body)});dirty=false;clearDocument();await loadList();notice(action==='reject'?'Dokument abgelehnt. Es wurde nicht gelöscht.':'Prüfung gespeichert. Du findest das Dokument unter „Freigegeben“.')}catch(e){notice(e.message,true)}finally{busy=false;updateActions()}}
+function currencyCode(value){
+ const upper=value.trim().toUpperCase();
+ return ({'€':'EUR',EURO:'EUR',EUROS:'EUR','US$':'USD'})[upper]||upper;
+}
+function reviewProblems(values){
+ const problems=new Map();
+ const money=['amount','net','tax','additional_expenses'];
+ if(money.some(k=>!emptyValue(values[k]))&&!values.currency)
+   problems.set('currency','Für Beträge eine Währung angeben, z. B. EUR.');
+ if(values.currency&&!/^[A-Z]{3}$/.test(currencyCode(values.currency)))
+   problems.set('currency','Dreistelligen Währungscode eingeben, z. B. EUR.');
+ for(const [key,kind] of definitions){
+   const value=values[key],input=$('field-'+key);
+   if(kind==='date'&&(input?.validity?.badInput||(!emptyValue(value)&&!input?.value)))
+     problems.set(key,'Ein vollständiges gültiges Datum eingeben.');
+   if(emptyValue(value))continue;
+   if(kind==='decimal'&&!Number.isFinite(Number(value)))problems.set(key,'Eine gültige Zahl eingeben.');
+   if(!problems.has(key)&&!values.evidence?.[key]?.length)problems.set(key,'Für jedes ausgefüllte Feld einen Beleg auswählen.');
+ }
+ return problems;
+}
+function clearProblem(input){
+ input.removeAttribute('aria-invalid');
+ input.removeAttribute('aria-errormessage');
+ $(input.id+'-error')?.remove();
+}
+function showProblems(problems){
+ const messages=[];
+ let first;
+ for(const [key,reason] of problems){
+   const input=$('field-'+key);
+   if(!input)continue;
+   clearProblem(input);
+   const field=input.closest('.field');
+   field.hidden=false;
+   const message=element('p',reason,'review-error');
+   message.id=input.id+'-error';
+   field.append(message);
+   input.setAttribute('aria-invalid','true');
+   input.setAttribute('aria-errormessage',message.id);
+   messages.push(labels[key]+': '+reason);
+   first??=input;
+ }
+ if(first){
+   notice(messages.join(' · '),true);
+   first.focus({preventScroll:true});
+   first.scrollIntoView({block:'center'});
+ }
+}
+function serverProblem(error){
+ const key=error.field;
+ if(!definitions.some(([k])=>k===key))return null;
+ const hints={
+   inconsistent_amounts:'Gesamtbetrag muss Netto plus Steuer und zusätzliche Auslagen ergeben.',
+   missing_currency:'Für Beträge eine Währung angeben.',
+   missing_evidence:'Bitte einen passenden Beleg auswählen.',
+   invalid_date:'Ein gültiges Datum eingeben.',
+   invalid_choice:'Bitte einen gültigen Katalogeintrag auswählen.'
+ };
+ return new Map([[key,hints[error.code]||'Eingabe und zulässige Länge prüfen.']]);
+}
+async function submit(action){
+ if(!current||busy)return;
+ let problems;
+ if(action!=='reject'){
+   for(const input of $('review-inputs').querySelectorAll('[aria-invalid="true"]'))clearProblem(input);
+   if(draft.currency)$('field-currency').value=draft.currency=currencyCode(draft.currency);
+   const errors=reviewProblems(draft);
+   if(errors.size){showProblems(errors);return}
+ }
+ const id=current.id;busy=true;updateActions();try{const body={revision:current.revision,generation:current.generation,action,reason:$('reason').value.trim()||(action==='reject'?'Im Browser abgelehnt':'Angaben und Belege am Original geprüft')};if(action==='correct')body.fields=draft;await api('/reviews/'+id,{method:'POST',body:JSON.stringify(body)});dirty=false;clearDocument();await loadList();notice(action==='reject'?'Dokument abgelehnt. Es wurde nicht gelöscht.':'Prüfung gespeichert. Du findest das Dokument unter „Freigegeben“.')}catch(e){problems=serverProblem(e);if(!problems)notice(e.message,true)}finally{busy=false;updateActions();if(problems)showProblems(problems)}}
+$('review-form').noValidate=true;
 $('review-form').onsubmit=e=>{e.preventDefault();if(!$('checked').checked)return;submit(dirty||!!current.draft||Object.keys(current.fields||{}).length>0||(current.proposal.conflicts||[]).length>0||(current.proposal.validation_issues||[]).length>0||!current.proposal_current||!current.proposal.fields||current.review_status!=='pending'?'correct':'accept')};
 $('reject').onclick=()=>{if(confirm('Dieses Dokument ablehnen? Die Datei bleibt erhalten.'))submit('reject')};
 $('refresh').onclick=async()=>{if(busy||!canLeave())return;dirty=false;const selected=current?.id;try{await loadList();if(selected){const row=documentRows.find(d=>d.id===selected);if(row)await selectDocument(row);else clearDocument()}}catch(e){notice(e.message,true)}};
