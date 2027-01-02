@@ -10,7 +10,7 @@ daher Variablen ausdrücklich setzen. Beispiele unter `config/` sind keine aktiv
 | Einstellung | Default / Wirkung |
 |---|---|
 | database_url | Pflicht; produktiv `postgresql+psycopg://…/ldi` |
-| data_root, inbox | Pflicht, externe lokale Wurzeln |
+| data_root, inbox | Pflicht, externe lokale Wurzeln. `LDI_INBOX_SOURCE` (im Portainer-Stack aus `LDI_INBOX`) ersetzt inbox durch `/inbox`. |
 | taxonomy | Einzeldatei (Altbestand) oder modulares Verzeichnis; siehe [Taxonomie v2](taxonomy-v2.md). Absoluter privater Pfad empfohlen |
 | chat_base | `http://127.0.0.1:9931/v1` |
 | chat_model | `ggml-org/gemma-4-12B-it-GGUF:Q8_0` |

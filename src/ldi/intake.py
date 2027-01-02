@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -27,6 +28,10 @@ def fsync_dir(path):
     fd = os.open(path, os.O_RDONLY)
     try:
         os.fsync(fd)
+    except OSError as error:
+        # Manche Netzwerkfreigaben kennen kein fsync für Ordner.
+        if error.errno not in {errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP}:
+            raise
     finally:
         os.close(fd)
 
@@ -64,6 +69,30 @@ def open_inbox_file(inbox: Path, path: Path):
         os.close(directory)
 
 
+# Dauerhaft abgewiesen, solange die Datei unverändert bleibt.
+REJECTED = {"quarantine", "domain_conflict"}
+RETRY_MOVE_SECONDS = 60
+# SMB-Freigaben ohne Hardlinks antworten teils mit EACCES statt EPERM.
+NO_HARDLINKS = {
+    errno.EPERM,
+    errno.EACCES,
+    errno.ENOTSUP,
+    errno.EOPNOTSUPP,
+    errno.ENOSYS,
+    errno.EMLINK,
+}
+KNOWN_REASONS = {"source_changed", "size_limit", "not_regular_file", "original_corrupt"}
+
+
+def failure_reason(error):
+    """Fester Code für die Administration, ohne Pfade oder Systemtexte."""
+    if isinstance(error, PermissionError) or getattr(error, "errno", None) == errno.EROFS:
+        return "permission_denied"
+    if "disk_budget" in error.args or getattr(error, "errno", None) == errno.ENOSPC:
+        return "disk_budget"
+    return next((a for a in error.args if a in KNOWN_REASONS), "read_failed")
+
+
 class Intake:
     def __init__(self, settings, sessions, clock=time.time, fault=lambda point: None):
         self.cfg, self.sessions, self.clock, self.fault = settings, sessions, clock, fault
@@ -77,6 +106,18 @@ class Intake:
             paused = session.get(Control, "paused")
             if paused and paused.value.get("enabled"):
                 return result
+        try:
+            self._scan(result)
+            error = None
+        except OSError as failure:  # Freigabe getrennt, Rechte fehlen
+            error = failure_reason(failure)
+            result.append({"state": "inbox_unavailable", "reason": error})
+        with self.sessions.begin() as session:
+            value = {"time": self.clock(), "error": error}
+            session.merge(Control(key="inbox:last", value=value))
+        return result
+
+    def _scan(self, result):
         folder = self.cfg.inbox / "ingested"
         folder.mkdir(mode=0o700, exist_ok=True)
         if folder.is_symlink():
@@ -84,6 +125,8 @@ class Intake:
         for path in self.cfg.inbox.rglob("*"):
             if path.is_relative_to(self.cfg.inbox / "ingested") or not accepts_inbox_path(path):
                 continue
+            key = "scan:" + hashlib.sha256(str(path).encode()).hexdigest()
+            signature = None
             try:
                 st = path.lstat()
                 mark = (st.st_size, st.st_mtime_ns)
@@ -92,29 +135,50 @@ class Intake:
                     self.observed[str(path)] = (mark, self.clock())
                     continue
                 if self.clock() - prior[1] >= self.cfg.stable_seconds:
-                    key = "scan:" + hashlib.sha256(str(path).encode()).hexdigest()
                     signature = [st.st_size, st.st_mtime_ns, st.st_ino]
                     with self.sessions() as session:
                         checkpoint = session.get(Control, key)
-                        if (
-                            checkpoint
-                            and checkpoint.value.get("signature") == signature
-                            and checkpoint.value.get("state") != "accepted"
-                        ):
+                        known = dict(checkpoint.value) if checkpoint else {}
+                    if known.get("signature") != signature:
+                        known = {}
+                    if known.get("state") in REJECTED:
+                        if "name" not in known:  # Einträge vor der Anzeige in der Administration
+                            self._checkpoint(key, path, signature, known)
+                        continue
+                    if known.get("state") == "move_failed":
+                        # Bereits übernommen; nur das Verschieben gelegentlich erneut versuchen.
+                        if self.clock() - known["time"] < RETRY_MOVE_SECONDS:
                             continue
-                    outcome = self.ingest(path)
+                        outcome = {"state": "accepted", "document_id": known["document_id"]}
+                    else:
+                        outcome = self.ingest(path)
                     if outcome["state"] == "accepted":
-                        self.move_ingested(path, outcome["document_id"])
+                        try:
+                            self.move_ingested(path, outcome["document_id"])
+                        except (OSError, ValueError) as error:
+                            reason = failure_reason(error)
+                            result.append({"state": "deferred", "reason": reason})
+                            failed = {**outcome, "state": "move_failed", "reason": reason}
+                            self._checkpoint(key, path, signature, failed)
+                            continue
                     result.append(outcome)
-                    with self.sessions.begin() as session:
-                        session.merge(
-                            Control(
-                                key=key, value={"signature": signature, "state": outcome["state"]}
-                            )
-                        )
-            except (OSError, ValueError):
-                result.append({"state": "deferred"})
-        return result
+                    self._checkpoint(key, path, signature, outcome)
+            except (OSError, ValueError) as error:
+                outcome = {"state": "deferred", "reason": failure_reason(error)}
+                result.append(outcome)
+                self._checkpoint(key, path, signature, outcome)
+
+    def _checkpoint(self, key, path, signature, outcome):
+        value = {
+            "signature": signature,
+            "state": outcome["state"],
+            "reason": outcome.get("reason"),
+            "document_id": outcome.get("document_id"),
+            "name": str(path.relative_to(self.cfg.inbox)),
+            "time": self.clock(),
+        }
+        with self.sessions.begin() as session:
+            session.merge(Control(key=key, value=value))
 
     def move_ingested(self, path: Path, document_id: str):
         """Archive a scanner input only after its durable original and DB entry exist."""
@@ -122,6 +186,8 @@ class Intake:
         folder.mkdir(mode=0o700, exist_ok=True)
         if folder.is_symlink() or folder.resolve() != self.cfg.inbox / "ingested":
             raise ValueError("unsafe_ingested_directory")
+        if not (os.access(folder, os.W_OK) and os.access(path.parent, os.W_OK)):
+            raise PermissionError("ingested_not_writable")
         with self.sessions() as session:
             doc = session.get(Document, document_id)
             if doc is None:
@@ -131,36 +197,58 @@ class Intake:
         if digest(original) != sha:
             raise ValueError("original_corrupt")
         # Hard-link creation is atomic and never overwrites an existing filename.
+        # Shares without hard links: reserve a new name exclusively, then rename onto it.
         # On failure the input remains available; a later scan retries the move.
         with os.fdopen(open_inbox_file(self.cfg.inbox, path), "rb") as source:
             before = os.fstat(source.fileno())
             if hashlib.file_digest(source, "sha256").hexdigest() != sha:
                 raise ValueError("source_changed")
             target = folder / path.name
+            renamed = False
             while True:
                 try:
-                    os.link(path, target, follow_symlinks=False)
+                    if renamed:
+                        os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+                        try:
+                            os.replace(path, target)
+                        except OSError:
+                            target.unlink()
+                            raise
+                    else:
+                        os.link(path, target, follow_symlinks=False)
                     break
                 except FileExistsError:
                     target = folder / (path.stem + "-" + uid() + path.suffix)
+                except OSError as error:
+                    if renamed or error.errno not in NO_HARDLINKS:
+                        raise
+                    renamed = True
+            # Über die offene Quelle prüfen: SMB lehnt das Öffnen des zweiten Namens ab.
+            source.seek(0)
+            identity = (before.st_dev, before.st_ino)
             linked = target.lstat()
-            current = path.lstat()
+            current = linked if renamed else path.lstat()
             if (
                 not stat.S_ISREG(linked.st_mode)
-                or (linked.st_dev, linked.st_ino) != (before.st_dev, before.st_ino)
-                or (current.st_dev, current.st_ino) != (before.st_dev, before.st_ino)
-                or digest(target) != sha
+                or (linked.st_dev, linked.st_ino) != identity
+                or (current.st_dev, current.st_ino) != identity
+                or hashlib.file_digest(source, "sha256").hexdigest() != sha
             ):
-                target.unlink()
+                if renamed:
+                    os.replace(target, path)
+                else:
+                    target.unlink()
                 raise ValueError("source_changed")
             fsync_dir(folder)
-            path.unlink()
+            if not renamed:
+                path.unlink()
             fsync_dir(path.parent)
         self.observed.pop(str(path), None)
 
-    def ingest(self, path):
+    def ingest(self, path, root=None):
+        root = root or self.cfg.inbox
         path = Path(path)
-        if path.is_symlink() or not path.resolve().is_relative_to(self.cfg.inbox):
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
             return self.quarantine("path_not_allowed")
         if shutil.disk_usage(self.cfg.data_root).free < self.cfg.min_free_bytes:
             raise OSError("disk_budget")
@@ -172,7 +260,7 @@ class Intake:
         spool = self.cfg.data_root / "spool" / (uid() + ".pdf")
         h = hashlib.sha256()
         try:
-            fd = open_inbox_file(self.cfg.inbox, path)
+            fd = open_inbox_file(root, path)
             with os.fdopen(fd, "rb") as source, spool.open("xb") as dest:
                 opened = os.fstat(source.fileno())
                 if not stat.S_ISREG(opened.st_mode):

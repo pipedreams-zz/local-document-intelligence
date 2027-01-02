@@ -200,9 +200,12 @@ def test_move_failure_retries_without_duplicate_job(env, pdf, monkeypatch):
         raise OSError("move unavailable")
 
     monkeypatch.setattr(scanner, "move_ingested", fail)
-    assert scanner.scan() == [{"state": "deferred"}]
+    assert scanner.scan() == [{"state": "deferred", "reason": "read_failed"}]
     assert pdf.exists()
     monkeypatch.setattr(scanner, "move_ingested", move)
+    assert scanner.scan() == []  # nicht bei jedem Durchlauf erneut lesen
+    later = scanner.clock() + 61
+    monkeypatch.setattr(scanner, "clock", lambda: later)
     assert scanner.scan()[0]["state"] == "accepted"
     assert not pdf.exists()
     with sessions() as session:

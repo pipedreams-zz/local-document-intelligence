@@ -41,6 +41,8 @@ Optional:
 - `LDI_PAPERLESS_BASE` und `LDI_PAPERLESS_TOKEN`: HTTPS-Ursprung und Dienstkonto-Token.
 - `LDI_APPLE_OCR_URL` und `LDI_APPLE_OCR_TOKEN`: HTTPS-Adresse und vorhandenes
   gemeinsames Token des Mac-Dienstes. Damit wird Apple Vision direkt gewählt.
+- `LDI_INBOX`: absoluter Ordner auf dem Docker-Host als Inbox, siehe
+  [PDFs ablegen](#pdfs-ablegen). Ohne Eintrag liegt die Inbox im Docker-Volume.
 
 Adresse und Token eines optionalen Dienstes jeweils gemeinsam setzen.
 Geheimnisse gehören nur in die private Portainer-Konfiguration, nie in Git.
@@ -88,6 +90,54 @@ Die lokale Verfügbarkeitsanzeige ersetzt keinen Verbindungstest zum Mac.
 
 Unter **Administration → OCR-Pipeline** Verfügbarkeit prüfen und zunächst eine
 synthetische PDF testen. Paperless-Rechte und LLM-Antworten getrennt prüfen.
+
+## PDFs ablegen
+
+Der einfachste Weg ist **Administration → Inbox → Hochladen**, auch mit mehreren PDFs.
+Dort stehen auch der Ordner, seine Rechte, der letzte Durchlauf und nicht übernommene
+Dateien mit Grund.
+
+LDI durchsucht außerdem den Inbox-Ordner samt Unterordnern. Ohne weitere Einstellung
+liegt er im Docker-Volume unter `/state/installation/inbox`.
+
+Übernommene Dateien verschiebt LDI nach `ingested` innerhalb der Inbox. Das bedeutet:
+Original gesichert und Auftrag angelegt, nicht erkannt oder freigegeben. Der Ordner wird
+nicht erneut durchsucht und nicht automatisch geleert. Abgewiesene Dateien bleiben liegen.
+
+### Eigener Ordner oder Netzwerkfreigabe
+
+1. Ordner auf dem Docker-Host anlegen, bevor der Stack startet. UID 1000 braucht Lese- und
+   Schreibrechte, auch für die Dateien darin. Legt Docker den Ordner selbst an, gehört er
+   root, und die Administration meldet fehlende Rechte.
+
+   ```sh
+   sudo install -d -o 1000 -g 1000 -m 770 /srv/ldi-inbox
+   ```
+
+2. `LDI_INBOX=/srv/ldi-inbox` in den Stackvariablen setzen und den Stack neu bereitstellen.
+   Bestehende Stacks brauchen dafür die aktuelle `portainer-easy.yml`.
+
+Dateien in der bisherigen Inbox bleiben im Volume. Sie erscheinen wieder, wenn die
+Variable entfernt wird. Eine Sicherung des Volumes enthält den eigenen Ordner nicht.
+
+Eine Netzwerkfreigabe zuerst auf dem Docker-Host einbinden, dann den Einhängepunkt als
+`LDI_INBOX` setzen. Beispiel für `/etc/fstab` mit SMB, Zugangsdaten in einer nur für root
+lesbaren Datei:
+
+```text
+//SERVER/FREIGABE /srv/ldi-inbox cifs credentials=/root/ldi-smb,vers=3.0,uid=1000,gid=1000,file_mode=0660,dir_mode=0770,_netdev 0 0
+```
+
+- **SMB:** `uid` und `gid` bestimmen die Rechte im Container. Die Voreinstellung
+  `serverino` beibehalten, weil LDI Dateien daran wiedererkennt.
+- **NFS:** Der Server entscheidet über die Rechte. UID 1000 muss dort schreiben dürfen.
+- **Neue Dateien** auf Freigaben lösen kein Ereignis aus. LDI findet sie beim nächsten
+  Durchlauf, in der Regel nach höchstens 30 Sekunden.
+- **Hardlinks** sind nicht nötig. Fehlen sie, benennt LDI die Datei um, ohne vorhandene
+  Dateien zu überschreiben.
+- **Nach einem Ausfall der Freigabe** den Stack neu starten, falls die Administration den
+  Ordner weiter als nicht erreichbar meldet. Ist die Freigabe beim Start nicht eingebunden,
+  sieht LDI nur den leeren lokalen Ordner.
 
 ## Updates und Daten
 

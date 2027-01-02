@@ -37,8 +37,10 @@ Test-Fixtures/Probeantworten im Repo sind ausschließlich synthetisch.
 
 Rate-Limit gilt pro Actor/API-Prozess; ein API-Prozess ist die unterstützte lokale
 Startkonfiguration. Requestbodies maximal 64 KiB, Suchfragen 1000 Zeichen, Pagination
-maximal 100 Treffer. PDF-Intake erfolgt nur aus der konfigurierten Inbox; es gibt keinen
-beliebigen Serverpfad-/URL-Import und keinen öffentlichen Upload-Endpunkt.
+maximal 100 Treffer. PDF-Intake erfolgt aus der konfigurierten Inbox und über den
+angemeldeten Upload der Administration. Für beide gelten dieselben Prüfungen; der Upload
+ist auf `max_bytes` begrenzt. Es gibt keinen beliebigen Serverpfad-/URL-Import und keinen
+öffentlichen Upload-Endpunkt.
 
 Dokumentlöschung ist kein Reindex-Nebeneffekt. Retention ist ein expliziter Operator-
 Ablauf: Rechte/aktive Dokumente sperren, Archiv-Löschung separat freigeben, Artefakte

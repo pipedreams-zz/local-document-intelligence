@@ -24,7 +24,10 @@ def run():
     os.umask(0o077)
     cfg = load_settings()
     cfg.data_root.mkdir(parents=True, exist_ok=True)
-    cfg.inbox.mkdir(parents=True, exist_ok=True)
+    try:
+        cfg.inbox.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        print("Inbox nicht erreichbar; Hinweis in der Administration beachten.", flush=True)
     folder = cfg.data_root / "container"
     folder.mkdir(exist_ok=True)
     with FileLock(str(folder / "runtime.lock"), timeout=0):

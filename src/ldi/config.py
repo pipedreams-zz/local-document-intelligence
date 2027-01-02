@@ -179,7 +179,11 @@ def load_settings(path: Path | None = None) -> Settings:
     try:
         if path.stat().st_mode & 0o077:
             raise ValueError("Konfigurationsdatei benötigt chmod 600")
-        return Settings.model_validate(yaml.safe_load(path.read_text()))
+        values = yaml.safe_load(path.read_text())
+        # Stackvariable LDI_INBOX: eingebundener Hostordner statt der Inbox im Volume.
+        if os.environ.get("LDI_INBOX_SOURCE", "").strip():
+            values["inbox"] = "/inbox"
+        return Settings.model_validate(values)
     except Exception:
         raise ValueError(
             "LDI-Konfiguration fehlt oder ist ungültig; Pfade, Rechte und Werte prüfen"

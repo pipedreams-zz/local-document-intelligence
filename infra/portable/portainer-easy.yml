@@ -22,9 +22,12 @@ services:
       LDI_PAPERLESS_TOKEN: ${LDI_PAPERLESS_TOKEN:-}
       LDI_APPLE_OCR_URL: ${LDI_APPLE_OCR_URL:-}
       LDI_APPLE_OCR_TOKEN: ${LDI_APPLE_OCR_TOKEN:-}
+      LDI_INBOX_SOURCE: ${LDI_INBOX:-}
       OMP_NUM_THREADS: "4"
     volumes:
       - ldi_state:/state
+      # Ohne LDI_INBOX bleibt /inbox ungenutzt und die Inbox liegt wie bisher im Volume.
+      - ${LDI_INBOX:-ldi_state}:/inbox
     expose: ['8080']
     networks: [proxy]
     labels:

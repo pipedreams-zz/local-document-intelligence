@@ -134,6 +134,7 @@ Für die Erstabnahme ausschließlich synthetische PDFs aus `tests/fixtures`
 verwenden. Erwartete Kette:
 
 1. PDF nach `$LDI_HOME/inbox/` kopieren.
+   Alternativ unter Administration → Inbox hochladen.
 2. Nach dauerhafter Übernahme liegt die Datei unter `inbox/ingested/`.
 3. OCR-Text, Tabellen und Vorschläge in der Dokumentprüfung prüfen.
 4. Metadaten freigeben und den Outbox-/Paperless-Status prüfen.

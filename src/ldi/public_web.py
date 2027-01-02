@@ -44,6 +44,7 @@ def create_public_app(cfg, sessions, supervisor=None):
                 "/admin.css",
                 "/model-lab.js",
                 "/backup.js",
+                "/inbox.js",
             }:
                 target = admin
             elif path in {"/convert", "/capabilities"}:
