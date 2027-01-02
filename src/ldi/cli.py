@@ -272,8 +272,13 @@ def scan(watch: bool = False):
     try:
         scanner.scan()
         time.sleep(cfg.stable_seconds)
+        previous = None
         while not stopped:
-            output(scanner.scan())
+            result = scanner.scan()
+            # Im Dauerbetrieb nur Übernahmen und Fehler melden, denselben Fehler einmal.
+            if not watch or (result and result != previous):
+                output(result)
+            previous = result
             if not watch:
                 break
             changed.wait(cfg.scan_interval)
