@@ -17,3 +17,6 @@
 .review-variants strong{display:block;margin:12px 0 4px}
 .review-variants button{margin:4px 6px 4px 0;max-width:100%;white-space:normal}
 .review-variants .field-note{max-height:9em;overflow:auto;white-space:pre-wrap}
+
+.review-variants[data-resolved=true]>summary{color:#26815c}
+:root[data-theme=dark] .review-variants[data-resolved=true]>summary{color:#63c899}

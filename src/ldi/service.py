@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -200,7 +201,31 @@ class Service:
             raise NeedsReview("provenance_mismatch")
         return result.docling.get("field_check")
 
-    def save_draft(self, document_id, principal, revision, generation, fields, reason=""):
+    @staticmethod
+    def _review_digest(proposal):
+        return hashlib.sha256(json.dumps(proposal, sort_keys=True).encode()).hexdigest()
+
+    def _draft_resolutions(self, s, d, draft):
+        if not draft or not d.proposal.get("conflicts"):
+            return []
+        event = s.scalar(
+            select(Audit.details)
+            .where(
+                Audit.document_id == d.id,
+                Audit.action == "review_draft",
+                Audit.details["revision"].as_integer() == d.revision,
+                Audit.details["generation"].as_integer() == d.generation,
+            )
+            .order_by(Audit.created.desc())
+            .limit(1)
+        )
+        if not event or event.get("proposal_digest") != self._review_digest(d.proposal):
+            return []
+        return event.get("resolved", [])
+
+    def save_draft(
+        self, document_id, principal, revision, generation, fields, reason="", resolved=()
+    ):
         if principal.role not in {"review", "operator"}:
             raise Forbidden()
         # Drafts may contain incomplete dates/numbers and missing evidence. They are
@@ -241,6 +266,28 @@ class Service:
             allowed = set(s.scalars(select(Evidence.id).where(Evidence.document_id == d.id)))
             if not ids <= allowed:
                 raise ValueError("invalid_draft_evidence")
+            confirmed = []
+            if resolved:
+                active = set(
+                    s.scalars(
+                        select(Evidence.id).where(
+                            Evidence.document_id == d.id, Evidence.generation == generation
+                        )
+                    )
+                )
+                variants = d.proposal.get("consolidation", {}).get("alternatives", {})
+                for key in sorted(set(resolved).intersection(d.proposal.get("conflicts", []))):
+                    refs = fields.get("evidence", {}).get(key, [])
+                    if (
+                        refs
+                        and set(refs) <= active
+                        and any(
+                            v["value"] == fields.get(key)
+                            and sorted(v["source_ids"]) == sorted(refs)
+                            for v in variants.get(key, [])
+                        )
+                    ):
+                        confirmed.append(key)
             changed = s.execute(
                 update(Document)
                 .where(
@@ -264,10 +311,20 @@ class Service:
                     actor=principal.actor,
                     document_id=d.id,
                     action="review_draft",
-                    details={"revision": revision + 1, "generation": generation},
+                    details={
+                        "revision": revision + 1,
+                        "generation": generation,
+                        "resolved": confirmed,
+                        "proposal_digest": self._review_digest(d.proposal),
+                    },
                 )
             )
-        return {"revision": revision + 1, "generation": generation, "review_status": "pending"}
+        return {
+            "revision": revision + 1,
+            "generation": generation,
+            "review_status": "pending",
+            "resolved": confirmed,
+        }
 
     def review_detail(self, document_id, principal):
         with self.sessions() as s:
@@ -277,7 +334,12 @@ class Service:
                 "id": d.id,
                 "revision": d.revision,
                 "generation": d.generation,
-                "draft": {"fields": draft.fields, "reason": draft.reason, "updated": draft.updated}
+                "draft": {
+                    "fields": draft.fields,
+                    "reason": draft.reason,
+                    "updated": draft.updated,
+                    "resolved": self._draft_resolutions(s, d, draft),
+                }
                 if draft
                 else None,
                 "paperless": self.paperless_status(s, d),

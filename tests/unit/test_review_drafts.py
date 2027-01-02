@@ -131,3 +131,45 @@ def test_draft_access_values_and_stale_generation(env, processed):
     assert client.put(path + "/draft", headers=headers, json=body).status_code == 404
     with sessions() as s:
         assert s.get(ReviewDraft, processed) is None
+
+
+def test_resolution_saved_only_for_matching_proposal(env, processed):
+    _, sessions = env
+    client, headers = browser(env)
+    path = "/backend/v1/reviews/" + processed
+    source = client.get("/backend/v1/documents/" + processed + "/sources", headers=headers).json()[
+        0
+    ]["id"]
+    with sessions.begin() as s:
+        doc = s.get(Document, processed)
+        doc.proposal = {
+            **doc.proposal,
+            "conflicts": ["type"],
+            "consolidation": {
+                "alternatives": {
+                    "type": [
+                        {"value": "contract", "source_ids": [source]},
+                        {"value": "invoice", "source_ids": [source]},
+                    ]
+                }
+            },
+        }
+    before = detail(client, headers, processed)
+    body = {
+        "generation": before["generation"],
+        "revision": before["revision"],
+        "fields": {"type": "contract", "evidence": {"type": [source]}},
+        "resolved": ["type", "amount"],
+    }
+    assert client.put(path + "/draft", headers=headers, json=body).status_code == 200
+    saved = detail(client, headers, processed)
+    assert saved["draft"]["resolved"] == ["type"]
+    assert saved["review_status"] == "pending"
+    with sessions.begin() as s:
+        doc = s.get(Document, processed)
+        doc.proposal = {**doc.proposal, "new_analysis": True}
+    assert detail(client, headers, processed)["draft"]["resolved"] == []
+    body["revision"] = saved["revision"]
+    body["fields"]["type"] = "other"
+    assert client.put(path + "/draft", headers=headers, json=body).status_code == 200
+    assert detail(client, headers, processed)["draft"]["resolved"] == []
