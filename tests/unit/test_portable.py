@@ -54,6 +54,7 @@ def test_tesseract_settings_reach_isolated_converter(env, tmp_path, monkeypatch)
     cfg, _ = env
     cfg.ocr_engine = "tesseract"
     cfg.docling_artifacts = tmp_path
+    (tmp_path / "synthetic.safetensors").touch()
     cfg.full_page_ocr = True
     from ldi.domain import Extraction
 
