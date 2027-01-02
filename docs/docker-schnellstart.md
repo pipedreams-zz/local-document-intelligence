@@ -39,6 +39,8 @@ sind dafür nicht erforderlich. Die Konfiguration liegt unter
 
 Passende Docling-Gewichte einschließlich Manifest nach
 `LDI_HOME/models/docling` bereitstellen; keine automatischen Downloads.
+Einen passenden Ordner erzeugt der Abschnitt „Ohne Internetzugang“ der
+[Portainer-Anleitung](portainer-einfach.md).
 Das Basisimage enthält Tesseract mit deutschen und englischen Sprachdaten.
 Modellgewichte werden nicht ins Image eingebaut.
 

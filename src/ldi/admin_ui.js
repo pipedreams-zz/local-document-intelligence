@@ -6,7 +6,7 @@ if(fragment.has('session')){sessionStorage.setItem('ldi-admin-session',token);hi
 let data=null,busy=false,loading=false,documentPage=0;
 const documentPageSize=50;
 const labels={pending:'Wartet',running:'Läuft',retry_wait:'Wartet auf Wiederholung',succeeded:'Abgeschlossen',failed:'Fehlgeschlagen',needs_review:'Prüfung nötig',superseded:'Ersetzt',extract:'Texterkennung',classify:'KI-Auswertung',archive:'Archivierung',approved:'Freigegeben',rejected:'Abgelehnt'};
-const errors={context_budget:'Text überschreitet das Kontextbudget.',invalid_model_output:'Modell lieferte keine gültige Antwort.',classification_deadline:'Zeitlimit der KI-Auswertung erreicht.',docling_failed:'Texterkennung fehlgeschlagen.',outcome_unknown:'Uploadausgang unklar. Abgleich erforderlich; kein blinder Neu-Upload.',worker_stop_timeout:'Worker hat noch nicht beendet. Kein zweiter Worker wurde gestartet.',worker_restart_failed:'Neustart fehlgeschlagen. Worker-Protokoll prüfen.'};
+const errors={context_budget:'Text überschreitet das Kontextbudget.',invalid_model_output:'Modell lieferte keine gültige Antwort.',classification_deadline:'Zeitlimit der KI-Auswertung erreicht.',docling_failed:'Texterkennung fehlgeschlagen.',docling_models_missing:'Docling-Modelle fehlen. Siehe Administration, OCR-Pipeline.',docling_models_not_configured:'Kein Ordner für Docling-Modelle konfiguriert.',outcome_unknown:'Uploadausgang unklar. Abgleich erforderlich; kein blinder Neu-Upload.',worker_stop_timeout:'Worker hat noch nicht beendet. Kein zweiter Worker wurde gestartet.',worker_restart_failed:'Neustart fehlgeschlagen. Worker-Protokoll prüfen.'};
 function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function notice(text,error=false){$('notice').textContent=text;$('notice').classList.toggle('error',error)}
 async function api(path,method='GET'){const r=await fetch('/backend/v1'+path,{method,headers:{'X-LDI-Review-Session':token||''}});if(!r.ok){if(r.status===401){location.assign('/login');$('main').hidden=true;throw Error('Privaten Admin-Sitzungslink aus dem Terminal öffnen.')}throw Error(r.status===409?'Zustand hat sich geändert. Bitte aktualisieren.':'Aktion fehlgeschlagen ('+r.status+').')}return r.json()}
@@ -46,6 +46,7 @@ let ocrProfiles=[];
 async function loadOCRProfiles(){
  try{
   const result=await api('/admin/ocr-profiles');ocrProfiles=result.profiles;
+  $('docling-missing').hidden=!result.docling_models.required||result.docling_models.ready;
   const select=$('ocr-profile');select.replaceChildren();
   const configured=node('option','Bisherige Konfiguration ('+result.current_mode+')');configured.value='';configured.disabled=true;select.append(configured);
   for(const profile of ocrProfiles){const option=node('option',profile.label+(profile.experimental?' · experimentell':'')+(!profile.available?' · nicht eingerichtet':''));option.value=profile.id;option.disabled=!profile.available;select.append(option)}

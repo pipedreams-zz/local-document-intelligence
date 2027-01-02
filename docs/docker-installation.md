@@ -62,6 +62,8 @@ Den vollständigen vorhandenen Docling-Layout-/TableFormer-Modellordner nach
 Mac-Installation mitkopieren. Die Modellablage wird readonly eingebunden.
 Beim Build und Start werden **keine Modellgewichte heruntergeladen**.
 Ohne bereitgestellte Modelle kann die Oberfläche starten, OCR jedoch nicht.
+Einen passenden Ordner erzeugt der Abschnitt „Ohne Internetzugang“ der
+[Portainer-Anleitung](portainer-einfach.md).
 
 Tesseract und die deutschen/englischen Sprachdaten sind Systempakete im Image.
 Granite ist optional und nicht Bestandteil dieses Basispakets. Für semantische

@@ -110,6 +110,9 @@ class DoclingAdapter:
             return remote_extract(self.cfg, path, doc)
         if not self.cfg.docling_artifacts:
             raise NeedsReview("docling_models_not_configured")
+        # Ältere Ordner ohne Manifest bleiben nutzbar; ohne Gewichte fehlen die Modelle sicher.
+        if next(self.cfg.docling_artifacts.rglob("*.safetensors"), None) is None:
+            raise NeedsReview("docling_models_missing")
         payload = dict(
             path=str(path),
             document_id=doc.id,

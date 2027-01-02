@@ -18,6 +18,7 @@ root = download_models(
     output_dir=args.destination,
     with_layout=True,
     with_tableformer=True,
+    with_form_field_classifier=False,
     with_code_formula=False,
     with_picture_classifier=False,
     with_easyocr=False,
