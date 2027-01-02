@@ -32,7 +32,7 @@ def page_html(cfg, filename):
         if filename == "review_ui.html":
             actions = '<div class="page-actions" aria-label="Dokumentaktionen"><button id="sidebar-toggle" type="button" aria-controls="document-sidebar" aria-expanded="true">Dokumentliste ausblenden</button><button id="refresh" type="button">Aktualisieren</button></div>'
         elif filename == "admin_ui.html":
-            actions = '<div class="page-actions"><nav class="section-navigation" aria-label="Administrationsbereiche"><a href="#main">Betrieb</a><a href="#ocr-profiles">OCR-Pipeline</a><a href="#backups">Sicherungen</a><a href="#updates">Updates</a><a href="#model-lab">Modellvergleich &amp; Rückmeldungen</a></nav><button id="refresh" type="button">Aktualisieren</button></div>'
+            actions = '<div class="page-actions"><nav class="section-navigation" aria-label="Administrationsbereiche"><a href="#main">Betrieb</a><a href="#inbox">Inbox</a><a href="#ocr-profiles">OCR-Pipeline</a><a href="#backups">Sicherungen</a><a href="#updates">Updates</a><a href="#model-lab">Modellvergleich &amp; Rückmeldungen</a></nav><button id="refresh" type="button">Aktualisieren</button></div>'
         navigation = Path(__file__).with_name("navigation.html").read_text()
         navigation = (
             navigation.replace("__PAGE_TITLE__", escape(title))

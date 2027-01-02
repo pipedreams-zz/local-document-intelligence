@@ -101,7 +101,20 @@ def create_admin_app(cfg, sessions, token, principal, supervisor=None):
     def backup_script():
         return Response(asset_js(cfg, "backup_ui.js"), media_type="text/javascript")
 
+    @app.get("/inbox.js")
+    def inbox_script():
+        return Response(asset_js(cfg, "inbox_ui.js"), media_type="text/javascript")
+
+    from ldi.inbox import install_upload
+    from ldi.inbox import status as inbox_status
+
+    install_upload(app, cfg, sessions, token)
     backend = create_app(cfg, sessions)
+
+    @backend.get("/v1/admin/inbox")
+    def inbox():
+        return inbox_status(cfg, sessions)
+
     from ldi.backup_control import BackupControl
 
     backups = BackupControl(cfg)

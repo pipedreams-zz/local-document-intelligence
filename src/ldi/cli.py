@@ -302,8 +302,11 @@ def scan(watch: bool = False):
             changed.set()
 
     if watch:
-        observer.schedule(Events(), str(cfg.inbox), recursive=True)
-        observer.start()
+        try:
+            observer.schedule(Events(), str(cfg.inbox), recursive=True)
+            observer.start()
+        except OSError:  # Ordner nicht lesbar oder Freigabe ohne Ereignisse: regelmäßig abfragen
+            observer = None
     try:
         scanner.scan()
         time.sleep(cfg.stable_seconds)
@@ -314,7 +317,7 @@ def scan(watch: bool = False):
             changed.wait(cfg.scan_interval)
             changed.clear()
     finally:
-        if watch:
+        if watch and observer:
             observer.stop()
             observer.join()
 
