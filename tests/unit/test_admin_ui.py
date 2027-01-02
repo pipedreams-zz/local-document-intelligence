@@ -32,6 +32,11 @@ def test_admin_access_controls_and_reindex(env, principal, processed):
     data = client.get("/backend/v1/admin/status", headers=headers).json()
     assert data["documents"][0]["id"] == processed
     assert data["worker"]["state"] == "unmanaged"
+    assert data["paperless"] == {"enabled": False, "base": None}
+    cfg.paperless_enabled, cfg.paperless_base = True, "https://archive.example.test"
+    data = client.get("/backend/v1/admin/status", headers=headers).json()
+    assert data["paperless"] == {"enabled": True, "base": "https://archive.example.test"}
+    cfg.paperless_enabled = False
     assert client.post("/backend/v1/admin/worker/restart", headers=headers).status_code == 409
     assert client.post("/backend/v1/control/pause", headers=headers).status_code == 200
     with sessions() as s:

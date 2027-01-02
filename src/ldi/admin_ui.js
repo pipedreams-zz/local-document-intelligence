@@ -13,7 +13,14 @@ async function api(path,method='GET'){const r=await fetch('/backend/v1'+path,{me
 async function action(path,message){if(busy||!confirm(message))return;busy=true;render();try{await api(path,'POST');notice('Aktion angenommen.');await load()}catch(e){notice(e.message,true)}finally{busy=false;render()}}
 async function load(){if(loading)return;loading=true;try{data=await api('/admin/status');$('main').hidden=false;render()}catch(e){notice(e.message,true)}finally{loading=false}}
 function render(){if(!data)return;$('processing').textContent=data.paused?'Pausiert':'Aktiv';$('pause').textContent=data.paused?'Fortsetzen':'Pausieren';$('pause').disabled=busy;const w=data.worker;$('worker').textContent=({running:'Läuft',stopped:'Gestoppt',restarting:'Neustart läuft – aktuelle Arbeit abschließen',unmanaged:'Extern verwaltet · Status nicht überwacht'})[w.state]||w.state;$('worker-note').textContent=w.error?(errors[w.error]||w.error):w.state==='unmanaged'?'Neustart erfordert Start der Admin-Seite mit --manage-worker. Externen LDI-Worker vorher beenden.':'Dieser Worker wird von der Admin-Seite verwaltet. Beim Beenden des Admin-Dienstes wird auch der Worker geordnet beendet.';$('restart').disabled=busy||['unmanaged','restarting'].includes(w.state);const jobs=data.documents.flatMap(d=>d.jobs);$('queue').textContent=`${jobs.filter(j=>['pending','retry_wait'].includes(j.state)).length} wartend · ${jobs.filter(j=>j.state==='running').length} laufend · ${jobs.filter(j=>['failed','needs_review'].includes(j.state)).length} mit Prüfbedarf`;
-renderDocuments()}
+renderPaperless();renderDocuments()}
+function renderPaperless(){
+ let card=$('paperless-card');
+ if(!card){card=node('article');card.id='paperless-card';document.querySelector('.cards').append(card)}
+ const active=data.paperless.enabled;
+ const note=node('p',active?'Freigegebene Angaben überträgt der Worker. Übertragungen stehen unten in der Dokumentliste. Die Verbindung wird hier nicht geprüft.':'LDI arbeitet ohne Archivanbindung. Freigaben bleiben in LDI.');note.className='note';
+ card.replaceChildren(node('h2','Paperless'),node('p',active?'Angebunden: '+data.paperless.base:'Nicht angebunden'),note);
+}
 function localDay(timestamp){if(!timestamp)return '';const d=new Date(timestamp*1000);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function documentDay(d){return $('date-basis').value==='created'?localDay(d.created):(d.document_date||'').slice(0,10)}
 function renderDocuments(){

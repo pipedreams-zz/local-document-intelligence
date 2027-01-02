@@ -296,6 +296,12 @@ def create_admin_app(cfg, sessions, token, principal, supervisor=None):
             return {
                 "paused": bool(control and control.value.get("enabled")),
                 "database": "ok",
+                "paperless": {
+                    "enabled": cfg.paperless_enabled,
+                    "base": (cfg.paperless_browser_base or cfg.paperless_base)
+                    if cfg.paperless_enabled
+                    else None,
+                },
                 "worker": supervisor.status() if supervisor else {"state": "unmanaged"},
                 "documents": rows,
             }
