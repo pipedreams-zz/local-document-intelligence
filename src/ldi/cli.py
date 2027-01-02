@@ -98,11 +98,9 @@ def doctor():
         result["taxonomy"] = "valid"
     except Exception:
         result["taxonomy"] = "invalid_or_missing"
-    result["ocr_models"] = (
-        "configured_unprobed"
-        if cfg.docling_artifacts and cfg.docling_artifacts.is_dir()
-        else "missing"
-    )
+    from ldi.docling_models import ready
+
+    result["ocr_models"] = "configured_unprobed" if ready(cfg.docling_artifacts) else "missing"
     if cfg.paperless_enabled:
         try:
             from ldi.adapters.paperless import Paperless
@@ -216,6 +214,38 @@ def ocr_ui(port: int = 8091):
     uvicorn.run(
         install_auth(create_ocr_app(cfg), cfg), host="127.0.0.1", port=port, access_log=False
     )
+
+
+@app.command("docling-models")
+def docling_models(
+    allow_download: bool = typer.Option(False, help="Download von Hugging Face zustimmen."),
+    source: Path | None = typer.Option(None, help="Vorbereiteter Ordner statt Internet."),
+):
+    """Docling-Modelle einrichten; ohne Zustimmung nur Quelle und Größe anzeigen."""
+    from ldi import docling_models as models
+
+    cfg = load_settings()
+    target = cfg.docling_artifacts
+    if target is None:
+        typer.echo("docling_artifacts ist in der Serverkonfiguration nicht gesetzt.")
+        raise typer.Exit(1)
+    for entry in models.describe():
+        typer.echo("Quelle: {source}, {megabytes} MB, Lizenz {license}".format(**entry))
+        typer.echo("  Revision " + entry["revision"])
+    total = round(sum(f.size for f in models.FILES) / 1e6)
+    typer.echo(f"Zusammen {total} MB nach {target}")
+    if not (allow_download or source):
+        if models.ready(target):
+            typer.echo("Modelle sind eingerichtet.")
+            return
+        typer.echo("Noch nichts geladen. Zum Herunterladen: ldi docling-models --allow-download")
+        typer.echo("Ohne Internet: ldi docling-models --source ORDNER")
+        raise typer.Exit(1)
+    try:
+        models.install(target, source)
+    except models.ModelSetupError as error:
+        typer.echo(str(error))
+        raise typer.Exit(1) from None
 
 
 @app.command()

@@ -77,10 +77,45 @@ Der Code erscheint bewusst nicht automatisch in Containerlogs.
 ## 4. Erkennung prüfen
 
 Ohne Mac-Dienst verwendet die neue Installation Docling/Tesseract. Dafür fehlen
-anfangs noch die separat bereitzustellenden Docling-Modellgewichte:
-`/state/installation/models/docling`, inklusive passendem Manifest.
-Die Weboberfläche kann bereits laufen, obwohl OCR noch nicht eingerichtet ist.
-Es gibt keine automatischen Modell-Downloads.
+anfangs noch die Docling-Modelle. Die Administration weist unter **OCR-Pipeline**
+darauf hin. Es gibt keine automatischen Modell-Downloads.
+
+In Portainer die Konsole des Containers öffnen (`/bin/sh`, Benutzer leer lassen) und
+Quelle, Größe und Lizenz anzeigen lassen:
+
+```sh
+ldi docling-models
+```
+
+Mit Zustimmung laden (rund 385 MB von Hugging Face, feste Revisionen):
+
+```sh
+ldi docling-models --allow-download
+```
+
+Bricht der Download ab, denselben Befehl erneut ausführen. Erst wenn alle Prüfsummen
+stimmen, gilt der Ordner als eingerichtet. Ein Neustart ist nicht nötig. Vorher
+gescheiterte Dokumente in der Administration mit „Neu erkennen“ erneut starten.
+
+### Ohne Internetzugang
+
+Auf einem Rechner mit Internet und Docker die Modelle in einen leeren Ordner laden.
+Der Ordner muss für UID 1000 beschreibbar sein:
+
+```sh
+docker run --rm -v "$PWD/docling:/models" --entrypoint python LDI_IMAGE \
+  -c "from pathlib import Path; from ldi.docling_models import install; install(Path('/models'))"
+```
+
+Den Ordner auf den Docker-Host übertragen und in das Volume des Stacks übernehmen:
+
+```sh
+docker run --rm --network none -v STACKNAME_ldi_state:/state -v "$PWD/docling:/import:ro" \
+  -e LDI_CONFIG=/state/installation/config/server.yaml LDI_IMAGE \
+  ldi docling-models --source /import
+```
+
+`LDI_IMAGE` und `STACKNAME` durch das verwendete Image und den Stacknamen ersetzen.
 
 Mit konfiguriertem Apple-Dienst läuft die OCR auf dem Mac; lokale Docling-Gewichte
 im Linux-Container sind für Apple Vision direkt nicht nötig.

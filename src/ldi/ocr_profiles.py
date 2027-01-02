@@ -7,6 +7,7 @@ import json
 import shutil
 from dataclasses import dataclass
 
+from ldi import docling_models
 from ldi.intake import atomic_write
 
 
@@ -107,13 +108,10 @@ def capabilities(cfg):
     from ldi.adapters.paddle_mlx import availability as mlx
 
     remote = bool(cfg.apple_ocr_url)
-    models = cfg.docling_artifacts
     return {
         "apple": remote or apple()["ready"],
         "docling": bool(
-            models
-            and (models / "ldi-model-manifest.json").is_file()
-            and importlib.util.find_spec("docling")
+            docling_models.ready(cfg.docling_artifacts) and importlib.util.find_spec("docling")
         ),
         "tesseract": bool(shutil.which("tesseract")),
         "paddle": paddle(cfg)["ready"],
@@ -146,6 +144,10 @@ def catalogue(cfg):
         profiles=rows,
         current_mode=effective_settings(cfg).extraction_mode,
         remote_apple=bool(cfg.apple_ocr_url),
+        docling_models=dict(
+            required=docling_models.required(cfg),
+            ready=docling_models.ready(cfg.docling_artifacts),
+        ),
     )
 
 
