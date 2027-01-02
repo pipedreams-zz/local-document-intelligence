@@ -115,7 +115,8 @@ eines expliziten Ports in `remote_allowlist` erforderlich. Die Basis endet
 auf `/v1`. Nur einen vertrauenswürdigen Dienst verwenden, da Fragen und
 freigegebene Passagen übertragen werden. Ohne `embedding_token` entfällt
 der Authorization-Header. Bei HTTP-Fehlern meldet die API
-`embedding_unavailable` (503).
+`embedding_unavailable` (503). Die Meldung unterscheidet: nicht erreichbar, Zugang
+verweigert, Anfrage abgelehnt oder Text zu lang.
 Kein Download beim Anfragen, kein Cloud-Fallback. Fehlt die Konfiguration, zeigt
 die GUI Wortsuche an; schlägt ein konfiguriertes Modell fehl, wird die Anfrage
 als Fehler beendet und nicht still auf Wortsuche umgestellt.
@@ -213,6 +214,12 @@ konfigurierten Konten. Er meldet nur Zähler für Dokumente und neue Abschnitte.
 Nach Abbruch denselben Befehl erneut ausführen. Fertige Stapel bleiben erhalten.
 Bei mehr als 16 fehlenden Abschnitten im Suchbereich meldet die Suche den
 unvollständigen Index. Dann den Worker abwarten oder den Bestand vorbereiten.
+
+Lehnt der Server ein Paket wegen seiner Größe ab, teilt LDI es bis zum einzelnen
+Abschnitt. Ist auch dieser zu lang, bleiben die übrigen nutzbar: `ldi embed` zählt ihn
+unter `too_long`, die Administration zeigt den Auftrag „Suchindex“ zur Prüfung. Solche
+Abschnitte findet nur die Wortsuche. Nach Vergrößern des Serverkontexts den Auftrag
+wiederholen oder `ldi embed` erneut ausführen.
 
 ### Wechsel auf den Binärcache
 

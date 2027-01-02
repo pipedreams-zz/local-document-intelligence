@@ -252,9 +252,14 @@ def docling_models(
 def embed():
     """Semantischen Index für freigegebene Dokumente ergänzen."""
     from ldi.precompute import backfill
+    from ldi.semantic import EmbeddingUnavailable
 
     cfg, _, sessions = connect()
-    backfill(cfg, sessions, output)
+    try:
+        backfill(cfg, sessions, output)
+    except EmbeddingUnavailable as error:
+        output({"error": type(error).__name__, "message": str(error)})
+        raise typer.Exit(1) from None
 
 
 @app.command()

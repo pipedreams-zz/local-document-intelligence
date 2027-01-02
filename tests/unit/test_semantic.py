@@ -298,7 +298,7 @@ def test_embedding_worker(env, processed, principal, monkeypatch, change):
             assert s.get(Job, job.id).state == "succeeded"
         output = []
         backfill(cfg, sessions, output.append)
-        assert output[-1] == dict(total=1, checked=1, skipped=0, created=0)
+        assert output[-1] == dict(total=1, checked=1, skipped=0, created=0, too_long=0)
 
 
 def test_binary_cache_matches_scalar_ranking_across_blocks(env):
