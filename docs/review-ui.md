@@ -298,3 +298,9 @@ lösen bei verworfenen unbelegten Vorschlägen keinen Prüfhinweis aus.
 Ältere Prüfstände enthalten die abweichenden Werte unter Umständen nicht.
 In diesem Fall zuerst manuelle Änderungen sichern und nur bei Bedarf die
 Verarbeitung erneut starten. Dadurch entsteht ein neuer Prüfstand.
+
+Mit „Wert und Belege übernehmen“ bestätigst du auch einen bereits vorausgewählten
+Vorschlag. Die Abweichung wird als geklärt markiert und der Vergleich klappt zu.
+„Zwischenspeichern“ sichert die Entscheidung. Änderungen am Wert, an den Belegen
+oder am zugrunde liegenden Prüfstand erfordern eine neue Bestätigung. Andere
+Prüffehler und die abschließende Dokumentfreigabe bleiben davon unabhängig.

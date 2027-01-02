@@ -59,6 +59,7 @@ class ReviewVersionRequest(BaseModel):
 
 
 class DraftRequest(ReviewVersionRequest):
+    resolved: list[str] = Field(default_factory=list, max_length=50)
     fields: dict
     reason: str = Field(default="", max_length=1000)
 
