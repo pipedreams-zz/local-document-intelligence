@@ -278,3 +278,23 @@ Einzelne abweichende Vorschläge können weiterhin gezielt übernommen werden.
 Automatisch zugeordnete Belege ersparen die erneute Auswahl, ersetzen jedoch
 nicht die Prüfung des Inhalts. Ein abgeschlossener Auftrag bedeutet nicht,
 dass alle Felder richtig oder vollständig erkannt wurden.
+
+## Abweichende Vorschläge
+
+Zwei OCR-Belege können übereinstimmen, obwohl die Auswertung verschiedener
+Dokumentabschnitte unterschiedliche Werte vorschlägt. Die Prüfung zeigt die
+gespeicherten Varianten mit den jeweiligen Textstellen und Seiten. „Wert und
+Belege übernehmen“ ändert den Entwurf und setzt die Prüfbestätigung zurück.
+Die Freigabe bleibt ein eigener Schritt.
+
+Für Titel und Zusammenfassung kann das konfigurierte Sprachmodell in einem
+zusätzlichen Aufruf gleichwertige Formulierungen erkennen. Es erhält dafür
+die Varianten mit ihren Belegtexten und die konfliktfreien Felder. Bei
+fehlendem Kontextbudget oder Ausfall bleiben die Abweichungen offen.
+Beträge, Vertragsparteien, Daten und Kennnummern werden nicht durch diesen
+Modellentscheid zusammengeführt. Leere optionale Steuer- und Auslagenfelder
+lösen bei verworfenen unbelegten Vorschlägen keinen Prüfhinweis aus.
+
+Ältere Prüfstände enthalten die abweichenden Werte unter Umständen nicht.
+In diesem Fall zuerst manuelle Änderungen sichern und nur bei Bedarf die
+Verarbeitung erneut starten. Dadurch entsteht ein neuer Prüfstand.

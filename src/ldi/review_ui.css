@@ -11,3 +11,9 @@
 .new-correspondent-button{margin-top:8px}#new-correspondent label{display:block;margin-top:14px}#correspondent-similar button{display:block;margin:8px 0}#correspondent-message{color:var(--accent,var(--green))}
 
 #review-inputs{border:0;padding:0;margin:0;min-width:0}
+
+.review-variants{margin:8px 0 12px;overflow-wrap:anywhere}
+.review-variants summary{cursor:pointer}
+.review-variants strong{display:block;margin:12px 0 4px}
+.review-variants button{margin:4px 6px 4px 0;max-width:100%;white-space:normal}
+.review-variants .field-note{max-height:9em;overflow:auto;white-space:pre-wrap}

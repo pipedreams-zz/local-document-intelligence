@@ -32,7 +32,7 @@ def processing_fingerprint(cfg, original_hash):
         "paddle_image_ocr": cfg.paddle_image_ocr,
         "ocr_comparison": 1,
         "taxonomy_sha256": Taxonomy(cfg.taxonomy).fingerprint(),
-        "prompt": "classification-10-document",
+        "prompt": "classification-11-consolidated",
         "schema": "claims-3-to-proposal-3",
         "model": cfg.chat_model,
         "chat_format": cfg.chat_format,
