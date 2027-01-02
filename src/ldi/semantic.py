@@ -54,9 +54,11 @@ def check_response(response):
         raise EmbeddingTooLarge(
             "Der Text ist zu lang für den Embedding-Server. Kontextgröße des Servers prüfen."
         )
-    raise EmbeddingRejected(
+    error = EmbeddingRejected(
         f"Embedding-Server lehnt die Anfrage ab (HTTP {status}). Modell-ID und Dienst prüfen."
     )
+    error.status_code = status
+    raise error
 
 
 def normalize(vector):

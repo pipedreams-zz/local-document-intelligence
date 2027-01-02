@@ -23,11 +23,36 @@ function renderPaperless(){
 }
 function localDay(timestamp){if(!timestamp)return '';const d=new Date(timestamp*1000);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function documentDay(d){return $('date-basis').value==='created'?localDay(d.created):(d.document_date||'').slice(0,10)}
+function retryableJobs(documents){
+ return documents.flatMap(d=>d.jobs.filter(j=>
+   ['failed','needs_review'].includes(j.state)&&
+   (['extract','classify','classify:joint','ocr:docling'].includes(j.stage)||j.stage.startsWith('embed:'))&&
+   !/reconcile|unknown_outcome|outbox|configuration_changed/.test(j.error||'')));
+}
+async function retryFiltered(jobs){
+ if(busy||!jobs.length||!confirm(jobs.length+' lokale Aufträge aus allen gefilterten Seiten erneut starten? Archiv und Übertragung bleiben unverändert.'))return;
+ busy=true;render();
+ let done=0;
+ try{
+   for(const job of jobs){
+     try{await api('/jobs/'+job.id+'/retry','POST');done++}
+     catch{break}
+   }
+   await load();
+   notice(done+' von '+jobs.length+' Aufträgen angenommen.'+(done<jobs.length?' Unterbrochen. Status vor dem nächsten Versuch prüfen.':''),done<jobs.length);
+ }finally{busy=false;render()}
+}
 function renderDocuments(){
  const root=$('documents');root.replaceChildren();
  const query=$('document-search').value.trim().toLocaleLowerCase('de-DE'),filter=$('filter').value,from=$('date-from').value,to=$('date-to').value;
  const invalid=from&&to&&from>to;
  const documents=data.documents.filter(d=>{const day=documentDay(d);return !invalid&&(!query||`${d.label} ${d.id}`.toLocaleLowerCase('de-DE').includes(query))&&(!from||(day&&day>=from))&&(!to||(day&&day<=to))&&(filter!=='errors'||d.jobs.some(j=>['failed','needs_review'].includes(j.state)))&&(filter!=='active'||d.jobs.some(j=>['pending','running','retry_wait'].includes(j.state)))&&(!['approved','pending'].includes(filter)||d.review_status===filter)});
+ const jobs=retryableJobs(documents);
+ let retryAll=$('retry-filtered');
+ if(!retryAll){retryAll=node('button');retryAll.type='button';retryAll.id='retry-filtered';$('document-count').after(retryAll)}
+ retryAll.hidden=!jobs.length;retryAll.disabled=busy;
+ retryAll.textContent='Fehlgeschlagene lokale Aufträge wiederholen ('+jobs.length+')';
+ retryAll.onclick=()=>retryFiltered(jobs);
  const pages=Math.max(1,Math.ceil(documents.length/documentPageSize));documentPage=Math.min(documentPage,pages-1);
  $('document-count').textContent=invalid?'„Von“ muss vor oder auf „Bis“ liegen.':`${documents.length} von ${data.documents.length} Dokumenten · neueste Erfassung zuerst`;
  $('document-page').textContent=`Seite ${documentPage+1} von ${pages}`;$('documents-prev').disabled=documentPage===0;$('documents-next').disabled=documentPage>=pages-1;
@@ -37,9 +62,9 @@ function renderDocuments(){
   const row=node('tr'),name=node('td');const title=node('span',d.label);title.className='document-name';title.title=`${d.label} · ${d.id} · Verarbeitung ${d.generation}`;name.append(title);row.append(name);
   const date=node('td');const day=documentDay(d);date.textContent=day?day.split('-').reverse().join('.'):'—';date.title=$('date-basis').selectedOptions[0].textContent;row.append(date);
   row.append(node('td',d.review_status==='pending'?'Ungeprüft':labels[d.review_status]||d.review_status));
-  for(const stage of ['extract','classify','archive','sync']){const td=node('td'),matches=d.jobs.filter(j=>stage==='sync'?j.stage.startsWith('sync:'):j.stage===stage);const job=matches.at(-1);if(job){const status=node('span',job.state==='succeeded'?'✓':labels[job.state]||job.state);status.className='stage-state state-'+job.state;status.title=(labels[job.state]||job.state)+(job.error?' · '+(errors[job.error]||job.error):'');status.setAttribute('aria-label',status.title);td.append(status)}else{td.textContent='—';td.title='Kein Auftrag in dieser Verarbeitung'}row.append(td)}
+  for(const stage of ['extract','classify','archive','sync']){const td=node('td'),matches=d.jobs.filter(j=>stage==='sync'?j.stage.startsWith('sync:'):j.stage===stage);const job=matches.at(-1);if(job){const status=node('span',job.state==='succeeded'?'✓':labels[job.state]||job.state);status.className='stage-state state-'+job.state;status.title=(labels[job.state]||job.state)+(job.error?' · '+(job.hint||errors[job.error]||'Auftrag prüfen'):'');status.setAttribute('aria-label',status.title);td.append(status)}else{td.textContent='—';td.title='Kein Auftrag in dieser Verarbeitung'}row.append(td)}
   const actions=node('td');actions.className='document-actions';const b=node('button','Neu erkennen');b.disabled=busy||d.jobs.some(j=>['pending','running','retry_wait'].includes(j.state));b.onclick=()=>action('/documents/'+d.id+'/reindex','„'+d.label+'“ erneut erkennen? OCR und KI-Auswertung werden neu ausgeführt.');actions.append(b);
-  const failed=d.jobs.filter(j=>['failed','needs_review'].includes(j.state));if(failed.length){const details=node('details'),summary=node('summary',`Fehler (${failed.length})`);details.append(summary);for(const j of failed){details.append(node('p',(labels[j.stage]||(j.stage.startsWith('embed:')?'Suchindex':j.stage))+': '+(errors[(j.error||'').replace('NeedsReview:','')]||j.error||labels[j.state])));const retry=node('button','Auftrag wiederholen');retry.disabled=busy;retry.onclick=()=>action('/jobs/'+j.id+'/retry','Diesen fehlgeschlagenen Auftrag erneut versuchen?');details.append(retry)}actions.append(details)}row.append(actions);body.append(row)
+  const failed=d.jobs.filter(j=>['failed','needs_review','retry_wait'].includes(j.state));if(failed.length){const details=node('details'),summary=node('summary',`Fehler (${failed.length})`);details.append(summary);for(const j of failed){details.append(node('p',(labels[j.stage]||(j.stage.startsWith('embed:')?'Suchindex':j.stage))+': '+('Versuche: '+j.attempts+' · '+(j.hint||labels[j.state]))));if(j.state==='retry_wait')continue;const retry=node('button','Auftrag wiederholen');retry.disabled=busy;retry.onclick=()=>action('/jobs/'+j.id+'/retry','Diesen fehlgeschlagenen Auftrag erneut versuchen?');details.append(retry)}actions.append(details)}row.append(actions);body.append(row)
  }
  if(!documents.length){const row=node('tr'),cell=node('td',invalid?'Zeitraum korrigieren.':'Keine passenden Dokumente.');cell.colSpan=8;row.append(cell);body.append(row)}table.append(body);root.append(table)
 }

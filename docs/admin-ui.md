@@ -98,3 +98,17 @@ Die Rückmeldungen trainieren kein Modell automatisch. Sie bilden einen lokalen,
 nachvollziehbaren Prüfbestand für spätere Vergleiche und gezielte Verbesserungen
 an Prompts, Extraktion und Taxonomie. Nach Änderungen sollte dieselbe Auswahl von
 Dokumenten erneut verglichen werden, bevor ein neuer Standard gesetzt wird.
+
+### Fehler und Wiederholungen
+
+Unter „Dokumente und Aufträge“ zeigt die Fehlerliste pro Schritt die Zahl der Versuche
+und einen Hinweis zur Behebung. Bei vorübergehenden Verbindungsproblemen wartet der
+Worker vor den nächsten Versuchen ungefähr eine, fünf, 15 und 60 Minuten. Programmfehler
+stoppen die lokale Verarbeitung des Auftrags. Nach einem unterbrochenen Upload prüft der
+Worker den vorhandenen Archivvorgang, ohne erneut hochzuladen.
+
+Nach Behebung der Ursache die Dokumentliste filtern und „Fehlgeschlagene lokale Aufträge
+wiederholen“ wählen. Die Bestätigung gilt für alle Seiten des Filters. Archivierung,
+Synchronisierung und unklare Übertragungsergebnisse sind ausgenommen. Bei einer
+Unterbrechung zuerst den aktualisierten Status prüfen. Bereits angenommene Aufträge
+bleiben in der Warteschlange.
