@@ -195,3 +195,36 @@ def test_review_expenses_error_and_evidence(env, processed, principal):
     fields["amount"] = "119"
     assert client.post("/v1/reviews/" + processed, headers=headers, json=body).status_code == 200
     assert service.review_detail(processed, principal)["fields"]["additional_expenses"] == "10"
+
+
+@pytest.mark.parametrize("value", ["€", "Euro", "eur", " EUR "])
+def test_review_currency_aliases_and_safe_field_errors(env, processed, principal, value):
+    from ldi.review_ui import create_review_app
+
+    cfg, sessions = env
+    cfg.principals = [principal]
+    principal.role = "review"
+    client = TestClient(create_review_app(cfg, sessions, "test", principal), base_url="http://localhost")
+    headers = {"X-LDI-Review-Session": "test"}
+    url = "/backend/v1/reviews/" + processed
+    source = Service(cfg, sessions, None).sources(processed, principal)[0]["id"]
+    fields = {"amount": "10", "evidence": {"amount": [source]}}
+    body = {"revision": 0, "action": "correct", "reason": "Test", "fields": fields}
+
+    def check(code, field):
+        response = client.post(url, headers=headers, json=body)
+        assert response.status_code == 422
+        assert response.json() == {"error": code, "field": field}
+
+    check("missing_currency", "currency")
+    fields["currency"] = value
+    check("missing_evidence", "currency")
+    fields["evidence"]["currency"] = [source]
+    fields["due_date"] = "2030-02-31"
+    check("invalid_date", "due_date")
+    del fields["due_date"]
+    fields["title"] = "x" * 301
+    check("invalid_values", "title")
+    del fields["title"]
+    assert client.post(url, headers=headers, json=body).status_code == 200
+    assert Service(cfg, sessions, None).review_detail(processed, principal)["fields"]["currency"] == "EUR"

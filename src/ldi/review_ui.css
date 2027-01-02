@@ -26,3 +26,6 @@
 .date-box{position:relative}
 .date-box>span{position:absolute;inset:1px 2.5rem 1px 1px;display:flex;align-items:center;padding-left:9px;background:var(--surface);pointer-events:none}
 .date-box:focus-within>span{display:none}
+
+#review-inputs [aria-invalid="true"]{outline:2px solid #d65342;outline-offset:1px}
+.review-error{margin:6px 0 0;font-weight:600}

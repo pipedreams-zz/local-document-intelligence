@@ -77,7 +77,7 @@ class Proposal(BaseModel):
         if any(not v.is_finite() for v in amounts):
             raise ValueError("Betrag nicht endlich")
         if amounts and not self.currency:
-            raise ValueError("Währung fehlt")
+            raise PydanticCustomError("missing_currency", "Währung fehlt")
         if self.amount is not None and self.net is not None and self.tax is not None:
             if abs(
                 self.amount - self.net - self.tax - (self.additional_expenses or Decimal("0"))
